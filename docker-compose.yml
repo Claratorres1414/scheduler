@@ -1,0 +1,39 @@
+services:
+  lgtm:
+    image: grafana/otel-lgtm:0.42.0
+    ports:
+      - '3000:3000'
+      - '4317:4317'
+      - '4318:4318'
+    volumes:
+      - ./infra/grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/scheduler.yaml:ro
+      - ./infra/grafana/dashboards:/otel-lgtm/grafana/conf/provisioning/dashboards/scheduler:ro
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    ports:
+      - '3001:3001'
+    environment:
+      DATABASE_URL: file:/data/scheduler.db
+      OTEL_SERVICE_NAME: scheduler-api
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=local
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+    volumes:
+      - api-data:/data
+    depends_on:
+      - lgtm
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - '8080:8080'
+    depends_on:
+      - api
+
+volumes:
+  api-data:
