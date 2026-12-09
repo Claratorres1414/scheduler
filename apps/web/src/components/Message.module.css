@@ -1,0 +1,29 @@
+.message {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.info {
+  color: var(--muted);
+}
+
+.success {
+  color: var(--success);
+  border-color: currentColor;
+}
+
+.error {
+  color: var(--danger);
+  border-color: currentColor;
+}
+
+.trace {
+  display: block;
+  margin-top: 4px;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
