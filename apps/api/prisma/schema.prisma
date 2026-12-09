@@ -1,0 +1,55 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum ResourceType {
+  ROOM
+  EQUIPMENT
+}
+
+enum ReservationStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id           String        @id @default(uuid())
+  name         String
+  email        String        @unique
+  createdAt    DateTime      @default(now())
+  reservations Reservation[]
+}
+
+model Resource {
+  id           String        @id @default(uuid())
+  type         ResourceType
+  name         String
+  description  String?
+  capacity     Int?
+  location     String?
+  createdAt    DateTime      @default(now())
+  reservations Reservation[]
+}
+
+model Reservation {
+  id          String            @id @default(uuid())
+  resourceId  String
+  userId      String
+  startAt     DateTime
+  endAt       DateTime
+  status      ReservationStatus @default(CONFIRMED)
+  createdAt   DateTime          @default(now())
+  cancelledAt DateTime?
+
+  resource Resource @relation(fields: [resourceId], references: [id])
+  user     User     @relation(fields: [userId], references: [id])
+
+  @@index([resourceId, startAt])
+  @@index([userId, startAt])
+}
