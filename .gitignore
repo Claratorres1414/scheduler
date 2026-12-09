@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+*.db
+*.db-journal
+.env
+*.log
+.DS_Store
+*.tsbuildinfo
+apps/api/src/generated
