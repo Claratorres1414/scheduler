@@ -1,5 +1,10 @@
 # Build context is the repo root (the pnpm lockfile lives there).
 FROM node:22-alpine AS base
+# Only needed behind a TLS-intercepting proxy (corporate network): trusts any CA placed in
+# infra/certs/*.crt (gitignored). On other machines that folder has no .crt and this does nothing.
+COPY infra/certs/ /usr/local/share/ca-certificates/
+RUN cat /usr/local/share/ca-certificates/*.crt >> /etc/ssl/certs/ca-certificates.crt 2>/dev/null || true
+ENV NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
 RUN apk add --no-cache openssl && corepack enable
 ENV DATABASE_URL=file:/data/scheduler.db \
     CHECKPOINT_DISABLE=1

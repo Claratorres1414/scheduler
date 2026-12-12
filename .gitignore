@@ -8,3 +8,6 @@ coverage
 .DS_Store
 *.tsbuildinfo
 apps/api/src/generated
+
+# Local corporate CA for TLS-intercepting proxies; never commit it
+infra/certs/*.crt
