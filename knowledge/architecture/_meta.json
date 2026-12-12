@@ -1,0 +1,75 @@
+{
+  "area": "architecture",
+  "files": {
+    "overview.md": {
+      "covers": [
+        "purpose",
+        "c4-context",
+        "containers",
+        "nestjs",
+        "react",
+        "sqlite",
+        "lgtm",
+        "software-factory"
+      ],
+      "source_hash": "cee2746f9df6",
+      "updated": "2026-12-09"
+    },
+    "exports.md": {
+      "covers": [
+        "http-routes",
+        "auth",
+        "x-user-id",
+        "error-format",
+        "rule-violations",
+        "status-codes",
+        "web-routes",
+        "metrics",
+        "traces",
+        "logs"
+      ],
+      "source_hash": "d073c36bf86d",
+      "updated": "2026-12-09"
+    },
+    "dependencies.md": {
+      "covers": [
+        "sqlite",
+        "prisma",
+        "opentelemetry",
+        "otlp",
+        "lgtm",
+        "nginx-proxy",
+        "web-to-api"
+      ],
+      "source_hash": "01d99765bdcd",
+      "updated": "2026-12-09"
+    },
+    "data.md": {
+      "covers": [
+        "user",
+        "resource",
+        "reservation",
+        "schema",
+        "migrations",
+        "seed",
+        "indexes"
+      ],
+      "source_hash": "a316f3e543d6",
+      "updated": "2026-12-09"
+    },
+    "config.md": {
+      "covers": [
+        "env-vars",
+        "database-url",
+        "port",
+        "otel-env",
+        "config-files",
+        "docker-compose",
+        "swagger",
+        "grafana-provisioning"
+      ],
+      "source_hash": "217ade45f924",
+      "updated": "2026-12-09"
+    }
+  }
+}

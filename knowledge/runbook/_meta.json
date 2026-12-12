@@ -1,0 +1,42 @@
+{
+  "area": "runbook",
+  "files": {
+    "openapi.yaml": {
+      "covers": [
+        "api-contract",
+        "openapi",
+        "http-routes",
+        "schemas",
+        "error-format"
+      ],
+      "source_hash": "bd02fd840e1a",
+      "updated": "2026-12-09"
+    },
+    "how-to-run.md": {
+      "covers": [
+        "build",
+        "run-local",
+        "docker-compose",
+        "dev-mode",
+        "lint",
+        "test",
+        "deploy",
+        "grafana-lookup"
+      ],
+      "source_hash": "9f999d743cb7",
+      "updated": "2026-12-09"
+    },
+    "examples.md": {
+      "covers": [
+        "seed-data",
+        "curl",
+        "create-reservation",
+        "conflict-409",
+        "cancel",
+        "unauthorized-401"
+      ],
+      "source_hash": "4bc825d023cc",
+      "updated": "2026-12-09"
+    }
+  }
+}

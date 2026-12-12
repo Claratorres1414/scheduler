@@ -1,0 +1,33 @@
+{
+  "service": "scheduler",
+  "summary": "Room and equipment booking app (NestJS + Prisma/SQLite API, React web) instrumented with OpenTelemetry to Grafana LGTM.",
+  "generated_at": "2026-12-09T20:23:54Z",
+  "schema_version": 1,
+  "areas": {
+    "architecture": {
+      "path": "architecture/_meta.json",
+      "covers": [
+        "overview",
+        "exports",
+        "dependencies",
+        "data",
+        "config"
+      ]
+    },
+    "runbook": {
+      "path": "runbook/_meta.json",
+      "covers": [
+        "how-to-run",
+        "api-contract",
+        "examples"
+      ]
+    },
+    "glossary": {
+      "path": "glossary/_meta.json",
+      "covers": [
+        "terms",
+        "acronyms"
+      ]
+    }
+  }
+}
