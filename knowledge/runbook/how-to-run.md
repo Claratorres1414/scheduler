@@ -65,7 +65,7 @@ No deploy target and no CI pipeline: the project runs only locally via Docker Co
 
 ## Observability lookup (Grafana)
 
-- Dashboard: Dashboards → Scheduler → Scheduler API.
+- Dashboard: Dashboards → Scheduler → Scheduler API. Reservation and error panels show cumulative counters (`sum(x_total) or vector(0)`), not `rate`/`increase`: a counter's first increment creates the series, so `increase` reads 0 for the first conflict or cancel of a class. They reset when the API restarts. After editing `infra/grafana/dashboards/*.json`, run `docker compose restart lgtm`; the running container does not pick up the edit.
 - Traces: Explore → Tempo, TraceQL `{resource.service.name="scheduler-api"}`; paste an error response's `traceId` in the Trace ID tab.
 - Logs: Explore → Loki, `{service_name="scheduler-api"}`; warnings and errors: `{service_name="scheduler-api"} | severity_text=~"warn|error"` (reservation conflicts log at `warn`). The API names itself `scheduler-api` by default (`instrumentation.ts`), so this also works under `pnpm dev`.
 - Metrics: Explore → Prometheus, `reservations_*_total`, `http_server_request_duration_seconds_count` (histogram: `_bucket`/`_sum` for latency).

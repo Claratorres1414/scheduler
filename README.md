@@ -129,7 +129,7 @@ A API exporta tudo por OTLP HTTP para o `lgtm`, com o nome de serviço `schedule
 
 O Grafana abre com acesso anônimo como admin: ignore o botão **Sign in**. Depois de usar a aplicação, espere cerca de 1 minuto: as métricas chegam ao Grafana em lotes.
 
-**Dashboard.** Em Dashboards → Scheduler → Scheduler API: requisições por rota, taxa de erros 4xx e 5xx, latência p95 por rota, reservas criadas, conflitos e cancelamentos, e os logs de erro recentes. Com pouco uso, alguns gráficos ficam quase vazios; o Explore, abaixo, mostra cada dado.
+**Dashboard.** Em Dashboards → Scheduler → Scheduler API: requisições por rota, latência p95 por rota, erros 4xx e 5xx e reservas criadas, conflitos e cancelamentos (os dois últimos contam desde que a API subiu, então zeram quando ela reinicia), e os avisos e erros recentes dos logs. O Explore, abaixo, mostra cada dado em detalhe.
 
 **Traces (Tempo).** Em Explore, escolha a fonte Tempo. Na aba **TraceQL**, use `{resource.service.name="scheduler-api"}` para listar as requisições (ou, na aba **Search**, escolha `scheduler-api` em Service Name). Cada requisição tem spans HTTP, Express, Nest e Prisma. Os spans do Nest carregam `user.id`, e o span `create` traz também `resource.id` e `reservation.id`. Toda resposta de erro traz um `traceId`: na aba **Trace ID**, cole esse valor para abrir o trace da requisição.
 

@@ -54,7 +54,7 @@
     {
       "id": 2,
       "type": "timeseries",
-      "title": "Taxa de erros (4xx e 5xx)",
+      "title": "Erros desde que a API subiu (4xx e 5xx)",
       "gridPos": {
         "x": 12,
         "y": 0,
@@ -67,7 +67,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -87,7 +87,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~\"4..\"}[$__rate_interval]))",
+          "expr": "sum(http_server_request_duration_seconds_count{http_response_status_code=~\"4..\"}) or vector(0)",
           "legendFormat": "4xx"
         },
         {
@@ -96,7 +96,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[$__rate_interval]))",
+          "expr": "sum(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}) or vector(0)",
           "legendFormat": "5xx"
         }
       ]
@@ -144,8 +144,8 @@
     },
     {
       "id": 4,
-      "type": "timeseries",
-      "title": "Reservas: criadas, conflitos e cancelamentos",
+      "type": "stat",
+      "title": "Reservas desde que a API subiu",
       "gridPos": {
         "x": 12,
         "y": 8,
@@ -158,18 +158,72 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "conflitos"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "canceladas"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "criadas"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
         },
-        "tooltip": {
-          "mode": "multi"
-        }
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
       },
       "targets": [
         {
@@ -178,7 +232,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(reservations_created_total[$__rate_interval]))",
+          "expr": "sum(reservations_created_total) or vector(0)",
           "legendFormat": "criadas"
         },
         {
@@ -187,7 +241,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(reservations_conflicts_total[$__rate_interval]))",
+          "expr": "sum(reservations_conflicts_total) or vector(0)",
           "legendFormat": "conflitos"
         },
         {
@@ -196,7 +250,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(reservations_cancelled_total[$__rate_interval]))",
+          "expr": "sum(reservations_cancelled_total) or vector(0)",
           "legendFormat": "canceladas"
         }
       ]
@@ -204,7 +258,7 @@
     {
       "id": 5,
       "type": "logs",
-      "title": "Logs de erro recentes",
+      "title": "Avisos e erros recentes",
       "gridPos": {
         "x": 0,
         "y": 16,
@@ -228,7 +282,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{service_name=\"scheduler-api\"} | severity_text=~\"error|fatal\""
+          "expr": "{service_name=\"scheduler-api\"} | severity_text=~\"warn|error|fatal\""
         }
       ]
     }
