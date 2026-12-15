@@ -34,6 +34,8 @@ Há dois caminhos. Para a aula, use o **Codespaces**: roda no navegador, todos f
    | 3001  | API (Swagger em `/api/docs`)        |
    | 3000  | Grafana (acesso anônimo como admin) |
 
+**Quer guardar suas mudanças?** O Codespace aberto pelo botão acima serve para rodar e explorar o projeto. Para ter uma cópia sua, onde você faz commits, clique em **Use this template → Create a new repository** e abra o Codespace no seu repositório. A primeira preparação dele leva uns 5 minutos.
+
 A conta pessoal do GitHub tem uma cota gratuita mensal de Codespaces. Quando terminar, pare o Codespace em https://github.com/codespaces para não gastar a cota à toa.
 
 ### Opção 2: Na sua máquina
