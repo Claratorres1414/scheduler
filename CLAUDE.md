@@ -1,6 +1,6 @@
 # Scheduler
 
-Project knowledge lives in `INDEX.md` (start there; it points to `knowledge/`). The README is in Portuguese and is written for students.
+The README is in Portuguese and is written for students. The knowledge base (`INDEX.md` and `knowledge/`) is left out on purpose: students generate it in class with the kb-generator skill.
 
 ## Getting the environment running
 
