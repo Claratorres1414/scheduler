@@ -24,6 +24,8 @@ Há dois caminhos. Para a aula, use o **Codespaces**: roda no navegador, todos f
    pnpm dev
    ```
 
+   Ele ocupa o terminal e mostra muitos logs em JSON, o que é normal. Deixe rodando; para parar, `Ctrl+C`.
+
 4. A aplicação abre sozinha. As outras telas ficam na aba **Ports**:
 
    | Porta | O quê                               |
@@ -95,7 +97,7 @@ Se aparecer uma mensagem sugerindo atualizar alguma coisa (pnpm, Prisma, Node), 
 | Swagger da API | http://localhost:3001/api/docs                    |
 | Grafana        | http://localhost:3000 (acesso anônimo como admin) |
 
-Não há login. O seletor no topo da tela escolhe o usuário, e cada chamada envia o header `X-User-Id`.
+Não há login. O seletor no topo da tela escolhe o usuário, e cada chamada envia o header `X-User-Id`. Para reservar, abra **Agenda**, escolha o recurso, clique num horário livre, escolha o fim e confirme. A tela não deixa escolher um horário ocupado; para ver um conflito (e o `traceId` dele), abra a agenda em duas abas com usuários diferentes e reserve o mesmo horário nas duas.
 
 ### Algo não funcionou?
 
@@ -125,10 +127,12 @@ Outros scripts na raiz: `pnpm build`, `pnpm lint` e `pnpm format`.
 
 A API exporta tudo por OTLP HTTP para o `lgtm`, com o nome de serviço `scheduler-api`.
 
-**Dashboard.** Em Dashboards → Scheduler → Scheduler API: requisições por rota, taxa de erros 4xx e 5xx, latência p95 por rota, reservas criadas, conflitos e cancelamentos, e os logs de erro recentes.
+O Grafana abre com acesso anônimo como admin: ignore o botão **Sign in**. Depois de usar a aplicação, espere cerca de 1 minuto: as métricas chegam ao Grafana em lotes.
 
-**Traces (Tempo).** Em Explore, escolha a fonte Tempo e busque por `service.name = scheduler-api`. Cada requisição tem spans HTTP, Express, Nest e Prisma. Os spans do Nest carregam `user.id`, `resource.id` e `reservation.id`. Toda resposta de erro traz um `traceId`: cole esse valor na busca do Tempo para abrir o trace da requisição.
+**Dashboard.** Em Dashboards → Scheduler → Scheduler API: requisições por rota, taxa de erros 4xx e 5xx, latência p95 por rota, reservas criadas, conflitos e cancelamentos, e os logs de erro recentes. Com pouco uso, alguns gráficos ficam quase vazios; o Explore, abaixo, mostra cada dado.
 
-**Logs (Loki).** Em Explore, escolha a fonte Loki e use `{service_name="scheduler-api"}`. Cada log traz `trace_id` e `span_id`; abra os detalhes do log e busque esse `trace_id` no Tempo para ver a requisição inteira. Há um log por requisição (método, rota, status, `duration_ms`, `user.id`) e logs de domínio para reserva criada, conflito e reserva cancelada. Para ver avisos e erros: `{service_name="scheduler-api"} | severity_text=~"warn|error"`. Um conflito de reserva aparece como aviso (`warn`).
+**Traces (Tempo).** Em Explore, escolha a fonte Tempo. Na aba **TraceQL**, use `{resource.service.name="scheduler-api"}` para listar as requisições (ou, na aba **Search**, escolha `scheduler-api` em Service Name). Cada requisição tem spans HTTP, Express, Nest e Prisma. Os spans do Nest carregam `user.id`, e o span `create` traz também `resource.id` e `reservation.id`. Toda resposta de erro traz um `traceId`: na aba **Trace ID**, cole esse valor para abrir o trace da requisição.
 
-**Métricas (Prometheus).** Em Explore, escolha a fonte Prometheus. As métricas de negócio são `reservations_created_total`, `reservations_conflicts_total` e `reservations_cancelled_total`, com o rótulo `resource_type`. As métricas HTTP vêm de `http_server_request_duration_seconds`, com os rótulos `http_route`, `http_request_method` e `http_response_status_code`.
+**Logs (Loki).** Em Explore, escolha a fonte Loki, troque o modo de **Builder** para **Code** e use `{service_name="scheduler-api"}`. Cada log traz `trace_id` e `span_id`; abra os detalhes do log e busque esse `trace_id` no Tempo para ver a requisição inteira. Há um log por requisição (método, rota, status, `duration_ms`, `user.id`) e logs de domínio para reserva criada, conflito e reserva cancelada. Para ver avisos e erros: `{service_name="scheduler-api"} | severity_text=~"warn|error"`. Um conflito de reserva aparece como aviso (`warn`).
+
+**Métricas (Prometheus).** Em Explore, escolha a fonte Prometheus. As métricas de negócio são `reservations_created_total`, `reservations_conflicts_total` e `reservations_cancelled_total`, com o rótulo `resource_type`. Troque o modo de **Builder** para **Code** para colar o nome. As métricas HTTP vêm de `http_server_request_duration_seconds_count` (quantidade de requisições; `_bucket` e `_sum` dão a latência), com os rótulos `http_route`, `http_request_method` e `http_response_status_code`.

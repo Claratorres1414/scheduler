@@ -66,6 +66,6 @@ No deploy target and no CI pipeline: the project runs only locally via Docker Co
 ## Observability lookup (Grafana)
 
 - Dashboard: Dashboards → Scheduler → Scheduler API.
-- Traces: Explore → Tempo, `service.name = scheduler-api`; paste an error response's `traceId`.
+- Traces: Explore → Tempo, TraceQL `{resource.service.name="scheduler-api"}`; paste an error response's `traceId` in the Trace ID tab.
 - Logs: Explore → Loki, `{service_name="scheduler-api"}`; warnings and errors: `{service_name="scheduler-api"} | severity_text=~"warn|error"` (reservation conflicts log at `warn`). The API names itself `scheduler-api` by default (`instrumentation.ts`), so this also works under `pnpm dev`.
-- Metrics: Explore → Prometheus, `reservations_*_total`, `http_server_request_duration_seconds`.
+- Metrics: Explore → Prometheus, `reservations_*_total`, `http_server_request_duration_seconds_count` (histogram: `_bucket`/`_sum` for latency).
