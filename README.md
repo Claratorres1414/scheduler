@@ -34,7 +34,11 @@ Há dois caminhos. Para a aula, use o **Codespaces**: roda no navegador, todos f
    | 3001  | API (Swagger em `/api/docs`)        |
    | 3000  | Grafana (acesso anônimo como admin) |
 
-**Quer guardar suas mudanças?** O Codespace aberto pelo botão acima serve para rodar e explorar o projeto. Para ter uma cópia sua, onde você faz commits, clique em **Use this template → Create a new repository** e abra o Codespace no seu repositório. A primeira preparação dele leva uns 5 minutos.
+**Quer guardar suas mudanças?** O Codespace aberto pelo botão acima serve para rodar e explorar o projeto. Para ter uma cópia sua, onde você faz commits:
+
+1. Clique em **Use this template → Create a new repository**.
+2. Na página do **seu** repositório, clique em **Code → Codespaces → Create codespace on main**. Não use o botão do README na sua cópia: ele sempre abre o repositório original, onde você não pode enviar commits.
+3. A primeira preparação leva uns 5 minutos. Depois disso é igual: `pnpm dev`.
 
 A conta pessoal do GitHub tem uma cota gratuita mensal de Codespaces. Quando terminar, pare o Codespace em https://github.com/codespaces para não gastar a cota à toa.
 
