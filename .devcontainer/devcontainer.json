@@ -1,0 +1,39 @@
+{
+  "name": "Scheduler",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {},
+    "ghcr.io/devcontainers/features/sshd:1": {}
+  },
+  "hostRequirements": {
+    "cpus": 2,
+    "memory": "8gb"
+  },
+  "onCreateCommand": "bash .devcontainer/on-create.sh",
+  "postStartCommand": "bash .devcontainer/post-start.sh",
+  "forwardPorts": [5173, 3001, 3000],
+  "portsAttributes": {
+    "5173": { "label": "Aplicação (Vite)", "onAutoForward": "openBrowser" },
+    "3001": {
+      "label": "API (Swagger em /api/docs)",
+      "onAutoForward": "silent"
+    },
+    "3000": { "label": "Grafana", "onAutoForward": "silent" },
+    "4317": { "onAutoForward": "ignore" },
+    "4318": { "onAutoForward": "ignore" },
+    "8080": { "label": "Aplicação (Docker)", "onAutoForward": "notify" }
+  },
+  "customizations": {
+    "codespaces": {
+      "openFiles": ["README.md"]
+    },
+    "vscode": {
+      "extensions": [
+        "Prisma.prisma",
+        "esbenp.prettier-vscode",
+        "oxc.oxc-vscode"
+      ]
+    }
+  }
+}

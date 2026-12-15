@@ -3,6 +3,8 @@ import { NodeSDK } from '@opentelemetry/sdk-node';
 import { PrismaInstrumentation } from '@prisma/instrumentation';
 
 const sdk = new NodeSDK({
+  // docker-compose sets OTEL_SERVICE_NAME; `pnpm dev` doesn't, and the README's Grafana queries need this name.
+  serviceName: process.env.OTEL_SERVICE_NAME ?? 'scheduler-api',
   instrumentations: [
     getNodeAutoInstrumentations({
       // The API makes no outbound calls; this keeps the OTLP exporter's own requests out.
