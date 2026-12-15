@@ -136,3 +136,7 @@ O Grafana abre com acesso anônimo como admin: ignore o botão **Sign in**. Depo
 **Logs (Loki).** Em Explore, escolha a fonte Loki, troque o modo de **Builder** para **Code** e use `{service_name="scheduler-api"}`. Cada log traz `trace_id` e `span_id`; abra os detalhes do log e busque esse `trace_id` no Tempo para ver a requisição inteira. Há um log por requisição (método, rota, status, `duration_ms`, `user.id`) e logs de domínio para reserva criada, conflito e reserva cancelada. Para ver avisos e erros: `{service_name="scheduler-api"} | severity_text=~"warn|error"`. Um conflito de reserva aparece como aviso (`warn`).
 
 **Métricas (Prometheus).** Em Explore, escolha a fonte Prometheus. As métricas de negócio são `reservations_created_total`, `reservations_conflicts_total` e `reservations_cancelled_total`, com o rótulo `resource_type`. Troque o modo de **Builder** para **Code** para colar o nome. As métricas HTTP vêm de `http_server_request_duration_seconds_count` (quantidade de requisições; `_bucket` e `_sum` dão a latência), com os rótulos `http_route`, `http_request_method` e `http_response_status_code`.
+
+## Licença
+
+[MIT](LICENSE): pode usar, copiar e modificar, mantendo o aviso de copyright.

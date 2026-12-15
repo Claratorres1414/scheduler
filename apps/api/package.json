@@ -2,7 +2,7 @@
   "name": "api",
   "version": "0.0.1",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "scripts": {
     "build": "prisma generate && nest build",
     "dev": "prisma generate && nest start --watch --exec \"node --require ./dist/instrumentation.js\"",
