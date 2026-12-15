@@ -9,6 +9,7 @@
     "start": "node --require ./dist/instrumentation.js dist/main.js",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
+    "db:setup": "prisma generate && prisma migrate deploy && prisma db seed",
     "lint": "oxlint --type-aware src/ prisma/",
     "format": "prettier --write \"src/**/*.ts\" \"!src/generated/**\" \"prisma/**/*.ts\" prisma.config.ts"
   },

@@ -6,6 +6,8 @@
     "node": ">=22"
   },
   "scripts": {
+    "doctor": "node scripts/doctor.mjs",
+    "db:setup": "pnpm --filter api db:setup",
     "dev": "pnpm -r --parallel dev",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",

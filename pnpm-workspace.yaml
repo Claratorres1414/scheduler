@@ -6,3 +6,14 @@ onlyBuiltDependencies:
   - prisma
   - '@prisma/engines'
   - '@nestjs/core'
+
+# The Swagger CLI plugin loads `typescript` without declaring it, so pnpm handed it the
+# hoisted TypeScript 7 from apps/web (no JS API) and `nest start --watch` failed.
+# As a peer it gets the api's own TypeScript instead.
+packageExtensions:
+  '@nestjs/swagger':
+    peerDependencies:
+      typescript: '*'
+    peerDependenciesMeta:
+      typescript:
+        optional: true

@@ -21,10 +21,14 @@
         "lint",
         "test",
         "deploy",
-        "grafana-lookup"
+        "grafana-lookup",
+        "codespaces",
+        "devcontainer",
+        "doctor",
+        "troubleshooting"
       ],
       "source_hash": "9f999d743cb7",
-      "updated": "2026-12-09"
+      "updated": "2026-12-15"
     },
     "examples.md": {
       "covers": [

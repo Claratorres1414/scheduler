@@ -1,6 +1,6 @@
 # How to run
 
-Prerequisites: Node 22, pnpm (pinned `pnpm@10.11.1`; `corepack enable` installs it), Docker with Compose.
+Prerequisites: Node 22, pnpm (pinned `pnpm@10.11.1`; `corepack enable pnpm` installs it), Docker with Compose. Or none of these, using GitHub Codespaces.
 
 ## Build
 
@@ -12,7 +12,25 @@ pnpm --filter web build   # tsc -b && vite build
 
 ## Run locally
 
-Everything in Docker (api applies migrations and the idempotent seed on start; data persists in volume `api-data`):
+Two supported paths; the README (Portuguese, for students) recommends Codespaces for class.
+
+**GitHub Codespaces.** `.devcontainer/devcontainer.json` uses `mcr.microsoft.com/devcontainers/javascript-node:22` with docker-in-docker and the Claude Code feature, on a 2-core / 8 GB machine. `on-create.sh` (also runs in prebuilds) pins pnpm to `packageManager`, runs `pnpm install --frozen-lockfile`, `pnpm db:setup`, and pulls the lgtm image. `post-start.sh` writes `GRAFANA_ROOT_URL` (the forwarded `*-3000.app.github.dev` URL) to the gitignored `.env` and runs `docker compose up -d lgtm`. The student then runs `pnpm dev`; ports 5173 (app), 3001 (API) and 3000 (Grafana) are forwarded. Vite allows `.app.github.dev` hosts (`server.allowedHosts`).
+
+**Own machine** (dev mode with hot reload; only the observability stack in Docker):
+
+```bash
+corepack enable pnpm
+pnpm install
+pnpm db:setup              # prisma generate + migrate deploy + idempotent seed
+docker compose up -d lgtm
+pnpm dev
+```
+
+`pnpm dev` runs the API in watch mode with instrumentation (`--require ./dist/instrumentation.js`) and Vite on http://localhost:5173, which proxies `/api` to :3001. Without `DATABASE_URL` the API uses `apps/api/dev.db`.
+
+**Diagnostics.** `pnpm run doctor` (or `node scripts/doctor.mjs`; plain `pnpm doctor` is pnpm's built-in) checks Node >= 22, pnpm version, installed dependencies, database (migrations applied, seeded, better-sqlite3 loads), Docker and `docker compose`, Grafana health and OTLP port 4318, and whether ports 3001/5173 are free or serving this app. It prints a fix per failure and exits 1 on any failure. Agent instructions for setup are in `CLAUDE.md`.
+
+**Everything in Docker** (no hot reload; api applies migrations and the idempotent seed on start; data persists in volume `api-data`):
 
 ```bash
 docker compose up --build
@@ -24,19 +42,11 @@ docker compose up --build
 | Swagger | http://localhost:3001/api/docs          |
 | Grafana | http://localhost:3000 (anonymous admin) |
 
-Dev mode with hot reload (only the observability stack in Docker):
-
-```bash
-docker compose up lgtm
-pnpm install
-pnpm --filter api db:migrate
-pnpm --filter api db:seed
-pnpm dev
-```
-
-`pnpm dev` runs the API in watch mode with instrumentation (`--require ./dist/instrumentation.js`) and Vite on http://localhost:5173, which proxies `/api` to :3001. Without `DATABASE_URL` the API uses `apps/api/dev.db`.
-
 API container start sequence: `prisma migrate deploy && prisma db seed && node --require ./dist/instrumentation.js dist/main.js`.
+
+Grafana's `GF_SERVER_ROOT_URL` comes from `GRAFANA_ROOT_URL` (default `http://localhost:3000/`).
+
+`pnpm-workspace.yaml` declares `typescript` as a peer of `@nestjs/swagger`: its CLI plugin loads TypeScript undeclared, and without the peer pnpm resolved the hoisted TypeScript 7 from `apps/web` (no JS API), breaking `nest start --watch`.
 
 ## Lint / format
 
