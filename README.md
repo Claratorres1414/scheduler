@@ -38,9 +38,27 @@ A conta pessoal do GitHub tem uma cota gratuita mensal de Codespaces. Quando ter
 
 Pré-requisitos:
 
-- [Node 22 LTS](https://nodejs.org)
+- **Node 22.** Precisa ser a 22, não a versão mais nova que o site oferece.
 - [Docker Desktop](https://www.docker.com/products/docker-desktop) aberto e rodando. Ele já traz o Docker Compose. No Windows, ele pede o WSL2 na instalação.
 - Git
+
+**Instalando o Node 22.** No Mac ou Linux, use o [nvm](https://github.com/nvm-sh/nvm), que não pede senha de administrador. Rode um comando de cada vez:
+
+```bash
+touch ~/.zshrc
+```
+
+```bash
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash
+```
+
+Feche o terminal e abra outro (sem isso aparece `nvm: command not found`), e então:
+
+```bash
+nvm install 22
+```
+
+No Windows, baixe o instalador da versão 22 em https://nodejs.org/en/download (escolha a versão 22 na lista). Confira com `node -v`: precisa começar com `v22`.
 
 Depois de clonar o repositório, rode na pasta dele, um comando de cada vez:
 
@@ -64,10 +82,12 @@ docker compose up -d lgtm
 pnpm dev
 ```
 
-- `corepack enable pnpm` instala o pnpm na versão fixada no projeto. No Windows, rode num terminal aberto como administrador; no Mac ou Linux, se der erro de permissão, use `sudo corepack enable pnpm`.
+- `corepack enable pnpm` instala o pnpm na versão fixada no projeto. Quando dá certo, ele não imprime nada. No Windows, rode num terminal aberto como administrador.
 - `pnpm db:setup` cria o banco SQLite em `apps/api/dev.db` e popula com usuários, salas e equipamentos. Pode rodar de novo sem duplicar dados.
-- `docker compose up -d lgtm` sobe o Grafana em segundo plano. Ele continua rodando entre uma sessão e outra; para desligar, `docker compose stop lgtm`.
-- `pnpm dev` sobe a API em modo watch, já instrumentada, e o Vite, que repassa `/api` para a porta 3001.
+- `docker compose up -d lgtm` sobe o Grafana em segundo plano. Ele continua rodando entre uma sessão e outra; para desligar, `docker compose stop lgtm`. Se aparecer `unknown shorthand flag: 'd'`, o problema não é o `-d`: falta o Docker Compose. Rode o doctor (abaixo), que mostra como resolver.
+- `pnpm dev` sobe a API em modo watch, já instrumentada, e o Vite, que repassa `/api` para a porta 3001. Ele ocupa o terminal enquanto roda, e os logs em JSON são normais: deixe esse terminal aberto e abra outro para os próximos comandos. Para parar, `Ctrl+C`.
+
+Se aparecer uma mensagem sugerindo atualizar alguma coisa (pnpm, Prisma, Node), ignore: as versões do projeto são fixas de propósito.
 
 | O quê          | URL                                               |
 | -------------- | ------------------------------------------------- |
@@ -84,6 +104,8 @@ pnpm run doctor
 ```
 
 O doctor confere Node, pnpm, dependências, banco, Docker, Grafana e as portas, e diz o comando que resolve cada problema. Corrija na ordem e rode de novo até ficar tudo verde. Se o pnpm ainda não estiver instalado, use `node scripts/doctor.mjs`. Atenção ao `run`: `pnpm doctor`, sem ele, é outro comando, do próprio pnpm.
+
+No Codespaces, se o terminal mostrar `running in recovery mode` ou `pnpm: command not found`, a preparação do Codespace falhou e nem o doctor roda. Avise o professor e, enquanto isso, use a Opção 2.
 
 Usando um agente de código (como o Claude Code)? Peça para ele rodar o doctor e corrigir o que aparecer; as instruções para o agente estão em [`CLAUDE.md`](CLAUDE.md). Se não resolver em poucos minutos, vá para o Codespaces.
 
@@ -107,6 +129,6 @@ A API exporta tudo por OTLP HTTP para o `lgtm`, com o nome de serviço `schedule
 
 **Traces (Tempo).** Em Explore, escolha a fonte Tempo e busque por `service.name = scheduler-api`. Cada requisição tem spans HTTP, Express, Nest e Prisma. Os spans do Nest carregam `user.id`, `resource.id` e `reservation.id`. Toda resposta de erro traz um `traceId`: cole esse valor na busca do Tempo para abrir o trace da requisição.
 
-**Logs (Loki).** Em Explore, escolha a fonte Loki e use `{service_name="scheduler-api"}`. Cada log traz `trace_id` e `span_id`; abra os detalhes do log e busque esse `trace_id` no Tempo para ver a requisição inteira. Há um log por requisição (método, rota, status, `duration_ms`, `user.id`) e logs de domínio para reserva criada, conflito e reserva cancelada. Para ver só os erros: `{service_name="scheduler-api"} | severity_text="error"`.
+**Logs (Loki).** Em Explore, escolha a fonte Loki e use `{service_name="scheduler-api"}`. Cada log traz `trace_id` e `span_id`; abra os detalhes do log e busque esse `trace_id` no Tempo para ver a requisição inteira. Há um log por requisição (método, rota, status, `duration_ms`, `user.id`) e logs de domínio para reserva criada, conflito e reserva cancelada. Para ver avisos e erros: `{service_name="scheduler-api"} | severity_text=~"warn|error"`. Um conflito de reserva aparece como aviso (`warn`).
 
 **Métricas (Prometheus).** Em Explore, escolha a fonte Prometheus. As métricas de negócio são `reservations_created_total`, `reservations_conflicts_total` e `reservations_cancelled_total`, com o rótulo `resource_type`. As métricas HTTP vêm de `http_server_request_duration_seconds`, com os rótulos `http_route`, `http_request_method` e `http_response_status_code`.

@@ -7,6 +7,12 @@ onlyBuiltDependencies:
   - '@prisma/engines'
   - '@nestjs/core'
 
+# Their install scripts are not needed here; listing them silences pnpm's warning.
+ignoredBuiltDependencies:
+  - '@scarf/scarf'
+  - esbuild
+  - protobufjs
+
 # The Swagger CLI plugin loads `typescript` without declaring it, so pnpm handed it the
 # hoisted TypeScript 7 from apps/web (no JS API) and `nest start --watch` failed.
 # As a peer it gets the api's own TypeScript instead.
