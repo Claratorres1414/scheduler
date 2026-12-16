@@ -85,6 +85,23 @@ export async function getResourceReservations(
   return reservations.map(toReservation);
 }
 
+export interface RoomSearch {
+  date: string;
+  start: string;
+  end: string;
+  people: number;
+}
+
+export function getAvailableRooms(search: RoomSearch) {
+  const params = new URLSearchParams({
+    date: search.date,
+    start: search.start,
+    end: search.end,
+    people: String(search.people),
+  });
+  return request<Resource[]>('GET', `/rooms/available?${params}`);
+}
+
 export async function createReservation(input: {
   resourceId: string;
   start: Date;

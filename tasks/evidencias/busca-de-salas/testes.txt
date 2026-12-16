@@ -1,0 +1,13 @@
+
+> api@0.0.1 test /home/user/scheduler/apps/api
+> vitest run
+
+
+ RUN  v5.1.2 /home/user/scheduler/apps/api
+
+
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  18:44:03
+   Duration  660ms (import 92%, transform 6%, tests 1%)
+

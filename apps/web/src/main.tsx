@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
 import { AgendaPage } from './pages/AgendaPage';
+import { FindRoomPage } from './pages/FindRoomPage';
 import { MyReservationsPage } from './pages/MyReservationsPage';
 import { ResourcesPage } from './pages/ResourcesPage';
 import './index.css';
@@ -20,6 +21,7 @@ createRoot(document.getElementById('root')!).render(
           <Route element={<Layout />}>
             <Route path="recursos" element={<ResourcesPage />} />
             <Route path="agenda" element={<AgendaPage />} />
+            <Route path="encontrar-sala" element={<FindRoomPage />} />
             <Route path="minhas-reservas" element={<MyReservationsPage />} />
             <Route path="*" element={<Navigate to="/recursos" replace />} />
           </Route>
