@@ -1,5 +1,5 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiProperty, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsISO8601, Matches, Min } from 'class-validator';
 import { violationError } from '../common/rule-violation';
@@ -13,6 +13,7 @@ export class AvailableRoomsQueryDto {
    * Day in America/Sao_Paulo
    * @example "2026-12-21"
    */
+  @ApiProperty({ example: '2026-12-21' })
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'date must be YYYY-MM-DD' })
   @IsISO8601({ strict: true }, { message: 'date must be a valid date' })
   date: string;
@@ -21,6 +22,7 @@ export class AvailableRoomsQueryDto {
    * Start time in America/Sao_Paulo (HH:mm)
    * @example "14:00"
    */
+  @ApiProperty({ example: '14:00' })
   @Matches(/^\d{2}:\d{2}$/, { message: 'start must be HH:mm' })
   start: string;
 
@@ -28,6 +30,7 @@ export class AvailableRoomsQueryDto {
    * End time in America/Sao_Paulo (HH:mm)
    * @example "16:00"
    */
+  @ApiProperty({ example: '16:00' })
   @Matches(/^\d{2}:\d{2}$/, { message: 'end must be HH:mm' })
   end: string;
 
@@ -35,6 +38,7 @@ export class AvailableRoomsQueryDto {
    * Number of people (rooms with capacity >= people)
    * @example 5
    */
+  @ApiProperty({ example: 5, minimum: 1 })
   @Type(() => Number)
   @IsInt()
   @Min(1)
@@ -56,6 +60,12 @@ export class RoomsController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get('available')
+  @ApiResponse({
+    status: 400,
+    description:
+      'Regra de horário violada: desalinhado em 30 min, fim antes do início, mais de 4 h ou fora de 08:00–20:00',
+  })
+  @ApiResponse({ status: 422, description: 'Data/horário no passado' })
   async available(
     @Query() query: AvailableRoomsQueryDto,
   ): Promise<ResourceDto[]> {
