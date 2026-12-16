@@ -1,0 +1,28 @@
+== pnpm lint
+
+> scheduler@ lint /home/user/scheduler
+> pnpm -r lint
+
+Scope: 2 of 3 workspace projects
+apps/api lint$ oxlint --type-aware src/ prisma/
+apps/web lint$ oxlint
+apps/web lint: Done
+apps/api lint: Done
+exit 0
+
+== pnpm --filter web build
+
+> web@0.0.0 build /home/user/scheduler/apps/web
+> tsc -b && vite build
+
+vite v8.4.2 building client environment for production...
+transforming...
+✓ 468 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.49 kB │ gzip:   0.32 kB
+dist/assets/index-BBRetFs3.css    5.20 kB │ gzip:   1.40 kB
+dist/assets/index-DGT_yoi4.js   331.78 kB │ gzip: 103.80 kB
+
+✓ built in 182ms
+exit 0

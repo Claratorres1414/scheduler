@@ -1,0 +1,158 @@
+# Evidências de API — busca de salas
+# X-User-Id mascarado como <id>. Usuária usada: Ana Souza (exceto onde indicado: Bruno Costa).
+# Fuso: horários de POST enviados com offset -03:00 (America/Sao_Paulo).
+
+### C1 seed: 2027-01-11 14:00-16:00 people=5
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/rooms/available?date=2027-01-11&start=14:00&end=16:00&people=5'
+HTTP 200
+[{"id":"a2f70369-00e0-4fc6-96c6-70568d55ed04","type":"ROOM","name":"Sala Caatinga","description":null,"capacity":6,"location":"3º andar"},{"id":"6f152571-0763-4b1d-bb0e-05959bbefa46","type":"ROOM","name":"Sala Atlântico","description":null,"capacity":8,"location":"2º andar"},{"id":"88a9e250-1a2f-40b8-8e6b-8e8f135f6606","type":"ROOM","name":"Sala Cerrado","description":null,"capacity":12,"location":"3º andar"},{"id":"8fe29011-afeb-47f7-82b8-e9a2a1029ca3","type":"ROOM","name":"Auditório Amazônia","description":null,"capacity":40,"location":"Térreo"}]
+
+### C6 vazio: 2027-01-11 14:00-16:00 people=1000
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/rooms/available?date=2027-01-11&start=14:00&end=16:00&people=1000'
+HTTP 200
+[]
+
+### C2 base: 2027-01-12 14:00-16:00 people=5
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/rooms/available?date=2027-01-12&start=14:00&end=16:00&people=5'
+HTTP 200
+[{"id":"a2f70369-00e0-4fc6-96c6-70568d55ed04","type":"ROOM","name":"Sala Caatinga","description":null,"capacity":6,"location":"3º andar"},{"id":"6f152571-0763-4b1d-bb0e-05959bbefa46","type":"ROOM","name":"Sala Atlântico","description":null,"capacity":8,"location":"2º andar"},{"id":"88a9e250-1a2f-40b8-8e6b-8e8f135f6606","type":"ROOM","name":"Sala Cerrado","description":null,"capacity":12,"location":"3º andar"},{"id":"8fe29011-afeb-47f7-82b8-e9a2a1029ca3","type":"ROOM","name":"Auditório Amazônia","description":null,"capacity":40,"location":"Térreo"}]
+
+### C2 POST reserva Cerrado 2027-01-12 14:00-16:00
+$ curl -s -i -X POST -H 'X-User-Id: <id>' -H 'Content-Type: application/json' -d '{"resourceId": "88a9e250-1a2f-40b8-8e6b-8e8f135f6606", "start": "2027-01-12T14:00:00-03:00", "end": "2027-01-12T16:00:00-03:00"}' http://localhost:3001/api/reservations
+HTTP 201
+{"id":"ac101435-3729-4dd5-8d1e-3fa7e549b859","resource":{"id":"88a9e250-1a2f-40b8-8e6b-8e8f135f6606","name":"Sala Cerrado","type":"ROOM"},"user":{"id":"fbf2fd64-9834-49b9-bf0d-f6df096e782d","name":"Ana Souza"},"start":"2027-01-12T17:00:00.000Z","end":"2027-01-12T19:00:00.000Z","status":"CONFIRMED","createdAt":"2026-12-16T18:49:16.833Z","cancelledAt":null}
+
+### C2 depois: 2027-01-12 14:00-16:00 people=5
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/rooms/available?date=2027-01-12&start=14:00&end=16:00&people=5'
+HTTP 200
+[{"id":"a2f70369-00e0-4fc6-96c6-70568d55ed04","type":"ROOM","name":"Sala Caatinga","description":null,"capacity":6,"location":"3º andar"},{"id":"6f152571-0763-4b1d-bb0e-05959bbefa46","type":"ROOM","name":"Sala Atlântico","description":null,"capacity":8,"location":"2º andar"},{"id":"8fe29011-afeb-47f7-82b8-e9a2a1029ca3","type":"ROOM","name":"Auditório Amazônia","description":null,"capacity":40,"location":"Térreo"}]
+
+### Reservas de Sala Cerrado em 2027-01-12
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/resources/88a9e250-1a2f-40b8-8e6b-8e8f135f6606/reservations?date=2027-01-12'
+HTTP 200
+[{"id":"ac101435-3729-4dd5-8d1e-3fa7e549b859","resource":{"id":"88a9e250-1a2f-40b8-8e6b-8e8f135f6606","name":"Sala Cerrado","type":"ROOM"},"user":{"id":"fbf2fd64-9834-49b9-bf0d-f6df096e782d","name":"Ana Souza"},"start":"2027-01-12T17:00:00.000Z","end":"2027-01-12T19:00:00.000Z","status":"CONFIRMED","createdAt":"2026-12-16T18:49:16.833Z","cancelledAt":null}]
+
+### C3 POST reserva Caatinga 2027-01-12 12:00-14:00 (encosta)
+$ curl -s -i -X POST -H 'X-User-Id: <id>' -H 'Content-Type: application/json' -d '{"resourceId": "a2f70369-00e0-4fc6-96c6-70568d55ed04", "start": "2027-01-12T12:00:00-03:00", "end": "2027-01-12T14:00:00-03:00"}' http://localhost:3001/api/reservations
+HTTP 201
+{"id":"b768c13b-5841-4aed-a43a-019636c95940","resource":{"id":"a2f70369-00e0-4fc6-96c6-70568d55ed04","name":"Sala Caatinga","type":"ROOM"},"user":{"id":"fbf2fd64-9834-49b9-bf0d-f6df096e782d","name":"Ana Souza"},"start":"2027-01-12T15:00:00.000Z","end":"2027-01-12T17:00:00.000Z","status":"CONFIRMED","createdAt":"2026-12-16T18:49:16.874Z","cancelledAt":null}
+
+### C3 POST reserva Atlântico 2027-01-12 16:00-18:00 (encosta)
+$ curl -s -i -X POST -H 'X-User-Id: <id>' -H 'Content-Type: application/json' -d '{"resourceId": "6f152571-0763-4b1d-bb0e-05959bbefa46", "start": "2027-01-12T16:00:00-03:00", "end": "2027-01-12T18:00:00-03:00"}' http://localhost:3001/api/reservations
+HTTP 201
+{"id":"5d551ed8-17dd-40d2-a9f8-7e56d0cfdbe4","resource":{"id":"6f152571-0763-4b1d-bb0e-05959bbefa46","name":"Sala Atlântico","type":"ROOM"},"user":{"id":"fbf2fd64-9834-49b9-bf0d-f6df096e782d","name":"Ana Souza"},"start":"2027-01-12T19:00:00.000Z","end":"2027-01-12T21:00:00.000Z","status":"CONFIRMED","createdAt":"2026-12-16T18:49:16.890Z","cancelledAt":null}
+
+### C3 POST reserva Auditório 2027-01-12 15:00-17:00 (sobreposição parcial)
+$ curl -s -i -X POST -H 'X-User-Id: <id>' -H 'Content-Type: application/json' -d '{"resourceId": "8fe29011-afeb-47f7-82b8-e9a2a1029ca3", "start": "2027-01-12T15:00:00-03:00", "end": "2027-01-12T17:00:00-03:00"}' http://localhost:3001/api/reservations
+HTTP 201
+{"id":"dc426c15-b152-48d4-9e6a-27e490116b0d","resource":{"id":"8fe29011-afeb-47f7-82b8-e9a2a1029ca3","name":"Auditório Amazônia","type":"ROOM"},"user":{"id":"fbf2fd64-9834-49b9-bf0d-f6df096e782d","name":"Ana Souza"},"start":"2027-01-12T18:00:00.000Z","end":"2027-01-12T20:00:00.000Z","status":"CONFIRMED","createdAt":"2026-12-16T18:49:16.905Z","cancelledAt":null}
+
+### C3 busca: 2027-01-12 14:00-16:00 people=5
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/rooms/available?date=2027-01-12&start=14:00&end=16:00&people=5'
+HTTP 200
+[{"id":"a2f70369-00e0-4fc6-96c6-70568d55ed04","type":"ROOM","name":"Sala Caatinga","description":null,"capacity":6,"location":"3º andar"},{"id":"6f152571-0763-4b1d-bb0e-05959bbefa46","type":"ROOM","name":"Sala Atlântico","description":null,"capacity":8,"location":"2º andar"}]
+
+### C4 base: 2027-01-13 14:00-16:00 people=5
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/rooms/available?date=2027-01-13&start=14:00&end=16:00&people=5'
+HTTP 200
+[{"id":"a2f70369-00e0-4fc6-96c6-70568d55ed04","type":"ROOM","name":"Sala Caatinga","description":null,"capacity":6,"location":"3º andar"},{"id":"6f152571-0763-4b1d-bb0e-05959bbefa46","type":"ROOM","name":"Sala Atlântico","description":null,"capacity":8,"location":"2º andar"},{"id":"88a9e250-1a2f-40b8-8e6b-8e8f135f6606","type":"ROOM","name":"Sala Cerrado","description":null,"capacity":12,"location":"3º andar"},{"id":"8fe29011-afeb-47f7-82b8-e9a2a1029ca3","type":"ROOM","name":"Auditório Amazônia","description":null,"capacity":40,"location":"Térreo"}]
+
+### C4 POST reserva Auditório 2027-01-13 14:00-16:00 (Ana)
+$ curl -s -i -X POST -H 'X-User-Id: <id>' -H 'Content-Type: application/json' -d '{"resourceId": "8fe29011-afeb-47f7-82b8-e9a2a1029ca3", "start": "2027-01-13T14:00:00-03:00", "end": "2027-01-13T16:00:00-03:00"}' http://localhost:3001/api/reservations
+HTTP 201
+{"id":"700f1d1c-6ace-47ff-b354-08b21cccf568","resource":{"id":"8fe29011-afeb-47f7-82b8-e9a2a1029ca3","name":"Auditório Amazônia","type":"ROOM"},"user":{"id":"fbf2fd64-9834-49b9-bf0d-f6df096e782d","name":"Ana Souza"},"start":"2027-01-13T17:00:00.000Z","end":"2027-01-13T19:00:00.000Z","status":"CONFIRMED","createdAt":"2026-12-16T18:49:16.948Z","cancelledAt":null}
+
+### C4 com reserva ativa: 2027-01-13 14:00-16:00 people=5
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/rooms/available?date=2027-01-13&start=14:00&end=16:00&people=5'
+HTTP 200
+[{"id":"a2f70369-00e0-4fc6-96c6-70568d55ed04","type":"ROOM","name":"Sala Caatinga","description":null,"capacity":6,"location":"3º andar"},{"id":"6f152571-0763-4b1d-bb0e-05959bbefa46","type":"ROOM","name":"Sala Atlântico","description":null,"capacity":8,"location":"2º andar"},{"id":"88a9e250-1a2f-40b8-8e6b-8e8f135f6606","type":"ROOM","name":"Sala Cerrado","description":null,"capacity":12,"location":"3º andar"}]
+
+### C4 cancelar por NÃO dona (Bruno) -> 403 esperado
+$ curl -s -i -X POST -H 'X-User-Id: <id>' http://localhost:3001/api/reservations/700f1d1c-6ace-47ff-b354-08b21cccf568/cancel
+HTTP 403
+{"statusCode":403,"error":"Forbidden","message":"Only the owner can cancel this reservation","traceId":"4ce0316a240757a6f9b999223fb115c4"}
+
+### C4 cancelar pela dona (Ana)
+$ curl -s -i -X POST -H 'X-User-Id: <id>' http://localhost:3001/api/reservations/700f1d1c-6ace-47ff-b354-08b21cccf568/cancel
+HTTP 200
+{"id":"700f1d1c-6ace-47ff-b354-08b21cccf568","resource":{"id":"8fe29011-afeb-47f7-82b8-e9a2a1029ca3","name":"Auditório Amazônia","type":"ROOM"},"user":{"id":"fbf2fd64-9834-49b9-bf0d-f6df096e782d","name":"Ana Souza"},"start":"2027-01-13T17:00:00.000Z","end":"2027-01-13T19:00:00.000Z","status":"CANCELLED","createdAt":"2026-12-16T18:49:16.948Z","cancelledAt":"2026-12-16T18:49:17.020Z"}
+
+### C4 depois do cancelamento: 2027-01-13 14:00-16:00 people=5
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/rooms/available?date=2027-01-13&start=14:00&end=16:00&people=5'
+HTTP 200
+[{"id":"a2f70369-00e0-4fc6-96c6-70568d55ed04","type":"ROOM","name":"Sala Caatinga","description":null,"capacity":6,"location":"3º andar"},{"id":"6f152571-0763-4b1d-bb0e-05959bbefa46","type":"ROOM","name":"Sala Atlântico","description":null,"capacity":8,"location":"2º andar"},{"id":"88a9e250-1a2f-40b8-8e6b-8e8f135f6606","type":"ROOM","name":"Sala Cerrado","description":null,"capacity":12,"location":"3º andar"},{"id":"8fe29011-afeb-47f7-82b8-e9a2a1029ca3","type":"ROOM","name":"Auditório Amazônia","description":null,"capacity":40,"location":"Térreo"}]
+
+### C5 GET 400 desalinhado: start=14:15
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/rooms/available?date=2027-01-14&start=14:15&end=16:00&people=5'
+HTTP 400
+{"statusCode":400,"error":"Bad Request","message":"start and end must be aligned to 30-minute slots","traceId":"34020ddef07d6ddafd85567362b0a6de"}
+
+### C5 POST 400 desalinhado: start=14:15
+$ curl -s -i -X POST -H 'X-User-Id: <id>' -H 'Content-Type: application/json' -d '{"resourceId": "a2f70369-00e0-4fc6-96c6-70568d55ed04", "start": "2027-01-14T14:15:00-03:00", "end": "2027-01-14T16:00:00-03:00"}' http://localhost:3001/api/reservations
+HTTP 400
+{"statusCode":400,"error":"Bad Request","message":"start and end must be aligned to 30-minute slots","traceId":"44dbe95e5b178c5d398b924ca026cd85"}
+
+### C5 GET 400 fim antes do início: 16:00-14:00
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/rooms/available?date=2027-01-14&start=16:00&end=14:00&people=5'
+HTTP 400
+{"statusCode":400,"error":"Bad Request","message":"end must be after start","traceId":"083af67d1f80af301ddf201433446462"}
+
+### C5 POST 400 fim antes do início: 16:00-14:00
+$ curl -s -i -X POST -H 'X-User-Id: <id>' -H 'Content-Type: application/json' -d '{"resourceId": "a2f70369-00e0-4fc6-96c6-70568d55ed04", "start": "2027-01-14T16:00:00-03:00", "end": "2027-01-14T14:00:00-03:00"}' http://localhost:3001/api/reservations
+HTTP 400
+{"statusCode":400,"error":"Bad Request","message":"end must be after start","traceId":"8834132b751ebc9966c6453719a25214"}
+
+### C5 GET 400 mais de 4h: 08:00-12:30
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/rooms/available?date=2027-01-14&start=08:00&end=12:30&people=5'
+HTTP 400
+{"statusCode":400,"error":"Bad Request","message":"Reservations cannot exceed 4 hours","traceId":"2a145e0ecf067edbd0b2a46bb605c553"}
+
+### C5 POST 400 mais de 4h: 08:00-12:30
+$ curl -s -i -X POST -H 'X-User-Id: <id>' -H 'Content-Type: application/json' -d '{"resourceId": "a2f70369-00e0-4fc6-96c6-70568d55ed04", "start": "2027-01-14T08:00:00-03:00", "end": "2027-01-14T12:30:00-03:00"}' http://localhost:3001/api/reservations
+HTTP 400
+{"statusCode":400,"error":"Bad Request","message":"Reservations cannot exceed 4 hours","traceId":"c8c153368d3b42c4e7cdad4433e7e0b2"}
+
+### C5 GET 400 antes do expediente: 07:00-08:00
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/rooms/available?date=2027-01-14&start=07:00&end=08:00&people=5'
+HTTP 400
+{"statusCode":400,"error":"Bad Request","message":"Reservations must fit within business hours (08:00-20:00 America/Sao_Paulo) on a single day","traceId":"df487fe1484dfc237c9549d71f9a0256"}
+
+### C5 POST 400 antes do expediente: 07:00-08:00
+$ curl -s -i -X POST -H 'X-User-Id: <id>' -H 'Content-Type: application/json' -d '{"resourceId": "a2f70369-00e0-4fc6-96c6-70568d55ed04", "start": "2027-01-14T07:00:00-03:00", "end": "2027-01-14T08:00:00-03:00"}' http://localhost:3001/api/reservations
+HTTP 400
+{"statusCode":400,"error":"Bad Request","message":"Reservations must fit within business hours (08:00-20:00 America/Sao_Paulo) on a single day","traceId":"e3bf85bf9680e6c5a6b805a7e631ebac"}
+
+### C5 GET 400 depois do expediente: 19:00-20:30
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/rooms/available?date=2027-01-14&start=19:00&end=20:30&people=5'
+HTTP 400
+{"statusCode":400,"error":"Bad Request","message":"Reservations must fit within business hours (08:00-20:00 America/Sao_Paulo) on a single day","traceId":"d1f712fe8e34378ca83067ef3239a228"}
+
+### C5 POST 400 depois do expediente: 19:00-20:30
+$ curl -s -i -X POST -H 'X-User-Id: <id>' -H 'Content-Type: application/json' -d '{"resourceId": "a2f70369-00e0-4fc6-96c6-70568d55ed04", "start": "2027-01-14T19:00:00-03:00", "end": "2027-01-14T20:30:00-03:00"}' http://localhost:3001/api/reservations
+HTTP 400
+{"statusCode":400,"error":"Bad Request","message":"Reservations must fit within business hours (08:00-20:00 America/Sao_Paulo) on a single day","traceId":"7bf101927e4fdffb0abda41e4b126a7f"}
+
+### C5 GET 422 passado (data 2026-12-10): 14:00-16:00
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/rooms/available?date=2026-12-10&start=14:00&end=16:00&people=5'
+HTTP 422
+{"statusCode":422,"error":"Unprocessable Entity","message":"Reservations must start in the future","traceId":"c455e7f464482996ab852617212699dd"}
+
+### C5 POST 422 passado (2026-12-10): 14:00-16:00
+$ curl -s -i -X POST -H 'X-User-Id: <id>' -H 'Content-Type: application/json' -d '{"resourceId": "a2f70369-00e0-4fc6-96c6-70568d55ed04", "start": "2026-12-10T14:00:00-03:00", "end": "2026-12-10T16:00:00-03:00"}' http://localhost:3001/api/reservations
+HTTP 422
+{"statusCode":422,"error":"Unprocessable Entity","message":"Reservations must start in the future","traceId":"e08e37a5eab2eceb509482b5fd1b348e"}
+
+### C5 GET 422 passado hoje (2026-12-16 08:00-10:00)
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/rooms/available?date=2026-12-16&start=08:00&end=10:00&people=5'
+HTTP 422
+{"statusCode":422,"error":"Unprocessable Entity","message":"Reservations must start in the future","traceId":"1881006ada82c1edbe0112f858ad4e78"}
+
+### C5 POST 422 passado hoje (2026-12-16 08:00-10:00)
+$ curl -s -i -X POST -H 'X-User-Id: <id>' -H 'Content-Type: application/json' -d '{"resourceId": "a2f70369-00e0-4fc6-96c6-70568d55ed04", "start": "2026-12-16T08:00:00-03:00", "end": "2026-12-16T10:00:00-03:00"}' http://localhost:3001/api/reservations
+HTTP 422
+{"statusCode":422,"error":"Unprocessable Entity","message":"Reservations must start in the future","traceId":"d0a676d7264222908caebcf4aa113401"}
+
+### Reservas de Sala Caatinga em 2027-01-14
+$ curl -s -i -H 'X-User-Id: <id>' 'http://localhost:3001/api/resources/a2f70369-00e0-4fc6-96c6-70568d55ed04/reservations?date=2027-01-14'
+HTTP 200
+[]

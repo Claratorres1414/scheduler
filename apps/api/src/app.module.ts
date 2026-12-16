@@ -9,6 +9,7 @@ import { PrismaService } from './prisma.service';
 import { ReservationsController } from './reservations/reservations.controller';
 import { ReservationsService } from './reservations/reservations.service';
 import { ResourcesController } from './resources/resources.controller';
+import { RoomsController } from './rooms/rooms.controller';
 import { UsersController } from './users/users.controller';
 
 const requestLog = (
@@ -38,7 +39,12 @@ const requestLog = (
       },
     }),
   ],
-  controllers: [UsersController, ResourcesController, ReservationsController],
+  controllers: [
+    UsersController,
+    ResourcesController,
+    ReservationsController,
+    RoomsController,
+  ],
   providers: [
     PrismaService,
     ReservationsService,
