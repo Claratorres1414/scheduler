@@ -87,3 +87,67 @@
 .primary:hover:not(:disabled) {
   background: var(--accent-strong);
 }
+
+.form .check {
+  flex-direction: row;
+  align-items: center;
+}
+
+.recurrence {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.recurrence label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.days legend {
+  color: var(--muted);
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+.preview {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.dates {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.conflict {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.conflictTag {
+  margin-left: 8px;
+  font-size: 13px;
+}
