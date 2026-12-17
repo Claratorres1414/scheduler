@@ -26,6 +26,8 @@ export class ReservationDto {
   status: ReservationStatus;
   createdAt: Date;
   cancelledAt: Date | null;
+  /** Série à qual a reserva pertence; `null` em reserva avulsa */
+  seriesId: string | null;
 }
 
 export class CreateReservationDto {

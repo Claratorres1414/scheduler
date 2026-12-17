@@ -27,6 +27,7 @@ export interface Reservation {
   status: ReservationStatus;
   createdAt: Date;
   cancelledAt: Date | null;
+  seriesId: string | null;
 }
 
 export class ApiError extends Error {
