@@ -18,6 +18,15 @@ function clientMessage(exception: HttpException): string {
   return message ?? exception.message;
 }
 
+function clientConflicts(
+  exception: HttpException,
+): { start: Date; end: Date }[] | undefined {
+  const body = exception.getResponse();
+  if (typeof body === 'string') return undefined;
+  const { conflicts } = body as { conflicts?: { start: Date; end: Date }[] };
+  return conflicts;
+}
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
@@ -44,11 +53,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
       this.logger.warn({ statusCode }, message);
     }
 
+    const conflicts =
+      exception instanceof HttpException && statusCode < 500
+        ? clientConflicts(exception)
+        : undefined;
+
     response.status(statusCode).json({
       statusCode,
       error: STATUS_CODES[statusCode] ?? 'Error',
       message,
       traceId: span?.spanContext().traceId ?? null,
+      ...(conflicts && { conflicts }),
     });
   }
 }
