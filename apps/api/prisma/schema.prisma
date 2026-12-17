@@ -19,21 +19,37 @@ enum ReservationStatus {
 }
 
 model User {
-  id           String        @id @default(uuid())
+  id           String              @id @default(uuid())
   name         String
-  email        String        @unique
-  createdAt    DateTime      @default(now())
+  email        String              @unique
+  createdAt    DateTime            @default(now())
   reservations Reservation[]
+  series       ReservationSeries[]
 }
 
 model Resource {
-  id           String        @id @default(uuid())
+  id           String              @id @default(uuid())
   type         ResourceType
   name         String
   description  String?
   capacity     Int?
   location     String?
+  createdAt    DateTime            @default(now())
+  reservations Reservation[]
+  series       ReservationSeries[]
+}
+
+model ReservationSeries {
+  id           String        @id @default(uuid())
+  resourceId   String
+  userId       String
+  daysOfWeek   String        // "TUE,THU": SQLite não tem array
+  interval     Int           @default(1)
+  until        String        // "YYYY-MM-DD", data local de SP, inclusiva
   createdAt    DateTime      @default(now())
+
+  resource     Resource      @relation(fields: [resourceId], references: [id])
+  user         User          @relation(fields: [userId], references: [id])
   reservations Reservation[]
 }
 
@@ -46,10 +62,13 @@ model Reservation {
   status      ReservationStatus @default(CONFIRMED)
   createdAt   DateTime          @default(now())
   cancelledAt DateTime?
+  seriesId    String?
 
-  resource Resource @relation(fields: [resourceId], references: [id])
-  user     User     @relation(fields: [userId], references: [id])
+  resource Resource           @relation(fields: [resourceId], references: [id])
+  user     User               @relation(fields: [userId], references: [id])
+  series   ReservationSeries? @relation(fields: [seriesId], references: [id])
 
   @@index([resourceId, startAt])
   @@index([userId, startAt])
+  @@index([seriesId, startAt])
 }

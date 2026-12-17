@@ -20,5 +20,6 @@ export function toReservationResponse(row: ReservationRow): ReservationDto {
     status: row.status,
     createdAt: row.createdAt,
     cancelledAt: row.cancelledAt,
+    seriesId: row.seriesId,
   };
 }

@@ -17,6 +17,7 @@ const UPCOMING_RESERVATION = {
   status: 'CONFIRMED',
   createdAt: '2027-01-05T12:00:00.000Z',
   cancelledAt: null,
+  seriesId: null,
 };
 
 beforeEach(() => {

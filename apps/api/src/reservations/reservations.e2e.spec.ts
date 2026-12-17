@@ -1,3 +1,4 @@
+import { TZDate } from '@date-fns/tz';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import {
@@ -17,6 +18,7 @@ import {
   resetDatabase,
 } from '../../test/fixtures';
 import { reservationMetrics } from '../telemetry/reservation-metrics';
+import { BUSINESS_TZ } from './reservation-rules';
 
 const ROOM_METRIC = { 'resource.type': 'ROOM' };
 
@@ -180,6 +182,81 @@ describe('reservações (caracterização da API)', () => {
       expect(conflictsSpy).toHaveBeenCalledTimes(1);
       expect(conflictsSpy).toHaveBeenCalledWith(1, ROOM_METRIC);
       expect(createdSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('seriesId nas respostas de reserva avulsa', () => {
+    function localDate(daysFromToday: number): string {
+      const today = new TZDate(new Date(), BUSINESS_TZ);
+      const day = new TZDate(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate() + daysFromToday,
+        BUSINESS_TZ,
+      );
+      const pad = (n: number) => String(n).padStart(2, '0');
+      return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+    }
+
+    it('POST /api/reservations traz seriesId null', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+
+      const res = await request(app.getHttpServer())
+        .post('/api/reservations')
+        .set('X-User-Id', user.id)
+        .send({
+          resourceId: room.id,
+          start: localInstant(7, 14),
+          end: localInstant(7, 15),
+        })
+        .expect(201);
+
+      expect(res.body).toHaveProperty('seriesId', null);
+    });
+
+    it('GET /api/me/reservations traz seriesId null em cada item', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      await request(app.getHttpServer())
+        .post('/api/reservations')
+        .set('X-User-Id', user.id)
+        .send({
+          resourceId: room.id,
+          start: localInstant(7, 14),
+          end: localInstant(7, 15),
+        })
+        .expect(201);
+
+      const res = await request(app.getHttpServer())
+        .get('/api/me/reservations?scope=upcoming')
+        .set('X-User-Id', user.id)
+        .expect(200);
+
+      expect(res.body).toHaveLength(1);
+      expect(res.body[0]).toHaveProperty('seriesId', null);
+    });
+
+    it('GET /api/resources/:id/reservations traz seriesId null em cada item', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      await request(app.getHttpServer())
+        .post('/api/reservations')
+        .set('X-User-Id', user.id)
+        .send({
+          resourceId: room.id,
+          start: localInstant(7, 14),
+          end: localInstant(7, 15),
+        })
+        .expect(201);
+
+      const res = await request(app.getHttpServer())
+        .get(`/api/resources/${room.id}/reservations?date=${localDate(7)}`)
+        .set('X-User-Id', user.id)
+        .expect(200);
+
+      expect(res.body).toHaveLength(1);
+      expect(res.body[0]).toHaveProperty('seriesId', null);
     });
   });
 
