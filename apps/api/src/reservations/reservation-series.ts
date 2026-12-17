@@ -186,3 +186,13 @@ export function findConflicts(
     ),
   );
 }
+
+/** Separa as ocorrências livres das que se sobrepõem a uma reserva CONFIRMED. */
+export function partitionByConflict(
+  occurrences: Occurrence[],
+  existing: ExistingReservation[],
+): { free: Occurrence[]; conflicts: Occurrence[] } {
+  const conflicts = findConflicts(occurrences, existing);
+  const free = occurrences.filter((o) => !conflicts.includes(o));
+  return { free, conflicts };
+}

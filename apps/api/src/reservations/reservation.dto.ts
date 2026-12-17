@@ -3,8 +3,8 @@ import { Type } from 'class-transformer';
 import {
   ArrayNotEmpty,
   ArrayUnique,
-  Equals,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsISO8601,
@@ -84,10 +84,18 @@ export class RecurrenceDto {
   @IsISO8601({ strict: true }, { message: 'until must be a valid date' })
   until: string;
 
-  /** Ainda não suportado: `true` é recusado com 400. */
+  /**
+   * `false` (padrão): qualquer ocorrência em conflito recusa a série com 409.
+   * `true`: grava só as ocorrências livres e devolve as puladas em `skipped`;
+   * se todas estiverem em conflito, responde 409 e nada é gravado.
+   */
   @IsOptional()
-  @Equals(false, { message: 'skipConflicts is not supported yet' })
-  @ApiPropertyOptional({ default: false })
+  @IsBoolean()
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'Grava só as ocorrências livres e devolve as puladas em `skipped`. Se todas estiverem em conflito, responde 409 e não grava nada.',
+  })
   skipConflicts?: boolean;
 }
 

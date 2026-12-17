@@ -265,7 +265,7 @@ describe('reservas recorrentes (série semanal)', () => {
       ['interval 0', { interval: 0 }],
       ['interval 5', { interval: 5 }],
       ['until em formato brasileiro', { until: '30/03/2027' }],
-      ['skipConflicts true', { skipConflicts: true }],
+      ['skipConflicts como texto', { skipConflicts: 'sim' }],
     ];
 
     it.each(invalid)('%s', async (_label, override) => {
@@ -458,6 +458,182 @@ describe('reservas recorrentes (série semanal)', () => {
         .expect(201);
 
       expect(createdSpy).toHaveBeenCalledWith(6, EQUIPMENT_METRIC);
+    });
+  });
+
+  describe('skipConflicts: cria só as ocorrências livres', () => {
+    /** Reserva avulsa de outro usuário ocupando a data (14:00–15:00). */
+    async function bookSlot(resourceId: string, date: string) {
+      const other = await createUser();
+      await db.reservation.create({
+        data: {
+          resourceId,
+          userId: other.id,
+          startAt: new Date(at(date, 14)),
+          endAt: new Date(at(date, 15)),
+        },
+      });
+    }
+
+    const withSkip = (body: ReturnType<typeof tueThuBody>) => ({
+      ...body,
+      recurrence: { ...body.recurrence, skipConflicts: true },
+    });
+
+    it('1 conflito: responde 201, grava 5 ocorrências e devolve a data pulada em skipped', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      const startDate = nextOn('TUE');
+      const clashDate = addDays(startDate, 2);
+      await bookSlot(room.id, clashDate);
+
+      const res = await request(app.getHttpServer())
+        .post('/api/reservations')
+        .set('X-User-Id', user.id)
+        .send(withSkip(tueThuBody(room.id, startDate)))
+        .expect(201);
+
+      expect(
+        res.body.reservations.map((r: { start: string }) => r.start),
+      ).toEqual([0, 7, 9, 14, 16].map((n) => at(addDays(startDate, n), 14)));
+      expect(res.body.skipped).toEqual([
+        {
+          start: at(clashDate, 14),
+          end: at(clashDate, 15),
+          reason: 'CONFLICT',
+        },
+      ]);
+      expect(await db.reservationSeries.count()).toBe(1);
+      expect(
+        await db.reservation.count({ where: { seriesId: res.body.id } }),
+      ).toBe(5);
+    });
+
+    it('as ocorrências gravadas aparecem em GET /api/me/reservations com seriesId', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      const startDate = nextOn('TUE');
+      const clashDate = addDays(startDate, 2);
+      await bookSlot(room.id, clashDate);
+
+      const created = await request(app.getHttpServer())
+        .post('/api/reservations')
+        .set('X-User-Id', user.id)
+        .send(withSkip(tueThuBody(room.id, startDate)))
+        .expect(201);
+
+      const mine = await request(app.getHttpServer())
+        .get('/api/me/reservations?scope=upcoming')
+        .set('X-User-Id', user.id)
+        .expect(200);
+
+      const fromSeries = mine.body.filter(
+        (r: { seriesId: string | null }) => r.seriesId === created.body.id,
+      );
+      expect(fromSeries).toHaveLength(5);
+      expect(fromSeries.map((r: { start: string }) => r.start).sort()).toEqual(
+        [0, 7, 9, 14, 16].map((n) => at(addDays(startDate, n), 14)),
+      );
+    });
+
+    it('todas em conflito: responde 409 com conflicts de todas e não grava série nem reserva', async () => {
+      const owner = await createUser();
+      const room = await createResource('ROOM');
+      const startDate = nextOn('TUE');
+      await request(app.getHttpServer())
+        .post('/api/reservations')
+        .set('X-User-Id', owner.id)
+        .send(tueThuBody(room.id, startDate))
+        .expect(201);
+      const user = await createUser();
+
+      const res = await request(app.getHttpServer())
+        .post('/api/reservations')
+        .set('X-User-Id', user.id)
+        .send(withSkip(tueThuBody(room.id, startDate)));
+
+      expect(res.status).toBe(409);
+      expect(res.body.message).toBe(
+        'One or more occurrences overlap a confirmed reservation',
+      );
+      expect(res.body.conflicts).toHaveLength(6);
+      expect(await db.reservationSeries.count()).toBe(1);
+      expect(await db.reservation.count()).toBe(6);
+    });
+
+    it('skipConflicts false explícito mantém o tudo ou nada: 409 e nada gravado', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      const startDate = nextOn('TUE');
+      const clashDate = addDays(startDate, 2);
+      await bookSlot(room.id, clashDate);
+
+      const res = await request(app.getHttpServer())
+        .post('/api/reservations')
+        .set('X-User-Id', user.id)
+        .send({
+          ...tueThuBody(room.id, startDate),
+          recurrence: {
+            daysOfWeek: ['TUE', 'THU'],
+            until: addDays(startDate, 16),
+            skipConflicts: false,
+          },
+        });
+
+      expect(res.status).toBe(409);
+      expect(res.body.conflicts).toHaveLength(1);
+      expect(await db.reservationSeries.count()).toBe(0);
+    });
+
+    describe('métricas com skipConflicts', () => {
+      it('1 conflito: created +5, conflicts +1 e series_created +1', async () => {
+        const user = await createUser();
+        const room = await createResource('ROOM');
+        const startDate = nextOn('TUE');
+        await bookSlot(room.id, addDays(startDate, 2));
+        const createdSpy = vi.spyOn(reservationMetrics.created, 'add');
+        const conflictsSpy = vi.spyOn(reservationMetrics.conflicts, 'add');
+        const seriesSpy = vi.spyOn(reservationMetrics.seriesCreated, 'add');
+
+        await request(app.getHttpServer())
+          .post('/api/reservations')
+          .set('X-User-Id', user.id)
+          .send(withSkip(tueThuBody(room.id, startDate)))
+          .expect(201);
+
+        expect(totalAdded(createdSpy)).toBe(5);
+        expect(createdSpy).toHaveBeenCalledWith(5, ROOM_METRIC);
+        expect(totalAdded(conflictsSpy)).toBe(1);
+        expect(conflictsSpy).toHaveBeenCalledWith(1, ROOM_METRIC);
+        expect(seriesSpy).toHaveBeenCalledTimes(1);
+        expect(seriesSpy).toHaveBeenCalledWith(1, ROOM_METRIC);
+      });
+
+      it('todas em conflito: conflicts +6 e nada de created nem series_created', async () => {
+        const owner = await createUser();
+        const room = await createResource('ROOM');
+        const startDate = nextOn('TUE');
+        await request(app.getHttpServer())
+          .post('/api/reservations')
+          .set('X-User-Id', owner.id)
+          .send(tueThuBody(room.id, startDate))
+          .expect(201);
+        const user = await createUser();
+        const createdSpy = vi.spyOn(reservationMetrics.created, 'add');
+        const conflictsSpy = vi.spyOn(reservationMetrics.conflicts, 'add');
+        const seriesSpy = vi.spyOn(reservationMetrics.seriesCreated, 'add');
+
+        await request(app.getHttpServer())
+          .post('/api/reservations')
+          .set('X-User-Id', user.id)
+          .send(withSkip(tueThuBody(room.id, startDate)))
+          .expect(409);
+
+        expect(totalAdded(conflictsSpy)).toBe(6);
+        expect(conflictsSpy).toHaveBeenCalledWith(6, ROOM_METRIC);
+        expect(createdSpy).not.toHaveBeenCalled();
+        expect(seriesSpy).not.toHaveBeenCalled();
+      });
     });
   });
 });

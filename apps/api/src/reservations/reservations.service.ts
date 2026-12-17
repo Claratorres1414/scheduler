@@ -22,7 +22,7 @@ import { checkCancellation, checkNewReservation } from './reservation-rules';
 import {
   checkNewSeries,
   expandOccurrences,
-  findConflicts,
+  partitionByConflict,
   SeriesPattern,
 } from './reservation-series';
 
@@ -133,6 +133,7 @@ export class ReservationsService {
     const attributes = { 'resource.type': resource.type };
 
     const occurrences = expandOccurrences(pattern);
+    const skipConflicts = recurrence.skipConflicts ?? false;
     const firstStart = occurrences[0].start;
     const lastEnd = new Date(
       Math.max(...occurrences.map((o) => o.end.getTime())),
@@ -148,8 +149,10 @@ export class ReservationsService {
         },
         select: { startAt: true, endAt: true, status: true },
       });
-      const conflicts = findConflicts(occurrences, existing);
-      if (conflicts.length > 0) return { kind: 'conflict' as const, conflicts };
+      const { free, conflicts } = partitionByConflict(occurrences, existing);
+      const refused =
+        conflicts.length > 0 && (!skipConflicts || free.length === 0);
+      if (refused) return { kind: 'conflict' as const, conflicts };
 
       const series = await tx.reservationSeries.create({
         data: {
@@ -159,7 +162,7 @@ export class ReservationsService {
           interval: pattern.interval,
           until: recurrence.until,
           reservations: {
-            create: occurrences.map((o) => ({
+            create: free.map((o) => ({
               resourceId: resource.id,
               userId: user.id,
               startAt: o.start,
@@ -169,7 +172,7 @@ export class ReservationsService {
         },
         include: seriesInclude,
       });
-      return { kind: 'created' as const, series };
+      return { kind: 'created' as const, series, skipped: conflicts };
     });
 
     if (outcome.kind === 'conflict') {
@@ -195,9 +198,12 @@ export class ReservationsService {
       );
     }
 
-    const { series } = outcome;
+    const { series, skipped } = outcome;
     trace.getActiveSpan()?.setAttribute('series.id', series.id);
     reservationMetrics.created.add(series.reservations.length, attributes);
+    if (skipped.length > 0) {
+      reservationMetrics.conflicts.add(skipped.length, attributes);
+    }
     reservationMetrics.seriesCreated.add(1, attributes);
     this.logger.log(
       {
@@ -205,10 +211,18 @@ export class ReservationsService {
         'resource.id': resource.id,
         'user.id': user.id,
         occurrences: series.reservations.length,
+        skipped: skipped.length,
       },
       'Reservation series created',
     );
-    return toSeriesResponse(series);
+    return toSeriesResponse(
+      series,
+      skipped.map((c) => ({
+        start: c.start,
+        end: c.end,
+        reason: 'CONFLICT' as const,
+      })),
+    );
   }
 
   async listMine(
