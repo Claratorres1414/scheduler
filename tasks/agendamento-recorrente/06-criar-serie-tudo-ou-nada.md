@@ -17,7 +17,7 @@ Entra:
   1. `checkNewSeries` (tarefa 04) → `violationError` se houver violação.
   2. Recurso inexistente → 404 `RESOURCE_NOT_FOUND`, como hoje.
   3. Numa **única** `prisma.$transaction`: para cada ocorrência, o mesmo critério de sobreposição de hoje (`status: 'CONFIRMED', startAt: { lt: end }, endAt: { gt: start }`). Com qualquer sobreposição, nada é gravado; senão grava `ReservationSeries` (`daysOfWeek` como `"TUE,THU"`) e as `Reservation` com `seriesId`.
-  4. Conflito → 409 com `conflicts: [{ start, end }]` de **todas** as ocorrências em conflito (tarefa 05). A mensagem depende da pergunta P3 do índice.
+  4. Conflito → 409 com a violação nova de série (resposta P3: mensagem própria) e `conflicts: [{ start, end }]` de **todas** as ocorrências em conflito (tarefa 05). Acrescentar em `VIOLATIONS`, por exemplo, `SERIES_CONFLICT`: 409, `'One or more occurrences overlap a confirmed reservation'` (o texto exato pode ser ajustado no PR; segue o padrão em inglês das outras mensagens). A reserva avulsa continua com `CONFLICT` e a mensagem atual.
 - Métricas no padrão de `reservation-metrics.ts`: contador novo `reservations.series_created` (+1 por série); `reservations.created` +N (uma por ocorrência criada); `reservations.conflicts` +1 por ocorrência em conflito no 409. Atributo `resource.type`. Logs e span no padrão do `create` atual, com `series.id`.
 - Controller: retorno `ReservationDto | ReservationSeriesDto`. Swagger: 201 como `oneOf` (`@ApiExtraModels` + `getSchemaPath`), 400 citando `SERIES_TOO_LONG` e `START_NOT_IN_PATTERN`, 409 citando `conflicts`.
 - Recomendado: extrair a detecção de conflitos como função pura em `reservation-series.ts` (ex.: `findConflicts(occurrences, confirmedRows)`, com o mesmo critério de sobreposição), reutilizada na 07 e na 08.
@@ -45,7 +45,7 @@ Com `pnpm dev`, `U` = id de um usuário do seed (`curl -s localhost:3001/api/use
     -d '{"resourceId":"'$R'","start":"2027-02-02T14:00:00-03:00","end":"2027-02-02T15:00:00-03:00","recurrence":{"daysOfWeek":["TUE","THU"],"until":"2027-02-18"}}'
   ```
   → 201, `id` preenchido, `daysOfWeek: ["TUE","THU"]`, `interval: 1`, `until: "2027-02-18"`, 6 `reservations` às 14:00 de SP com o mesmo `seriesId`, `skipped: []`.
-- [ ] A mesma chamada de novo → 409 com `conflicts` listando as 6; nada novo gravado.
+- [ ] A mesma chamada de novo → 409 com a mensagem de `SERIES_CONFLICT` e `conflicts` listando as 6; nada novo gravado.
 - [ ] Série com uma única ocorrência em conflito → 409 com `conflicts` de 1 item e nenhuma reserva gravada.
 - [ ] `skipConflicts: true` → 400.
 - [ ] `/api/docs-json`: 201 com `oneOf`; `RecurrenceDto` documentado.
@@ -57,7 +57,8 @@ Unitários (`reservation-series.spec.ts`): `findConflicts` com sobreposição pa
 
 Integração (`reservations-series.e2e.spec.ts`):
 - Série livre → 201 com o formato acima; linhas gravadas com `seriesId`.
-- Série com 1 conflito → 409 com `conflicts` de 1 item; `ReservationSeries` e `Reservation` sem linhas novas.
+- Série com 1 conflito → 409 com a mensagem de `SERIES_CONFLICT` e `conflicts` de 1 item; `ReservationSeries` e `Reservation` sem linhas novas.
+- Reserva avulsa em conflito continua com a mensagem de `CONFLICT` (`Resource already booked for this time range`).
 - Série de `EQUIPMENT` → 201.
 - Corpo inválido → 400: `daysOfWeek: []`, `["TUE","TUE"]`, `["XYZ"]`, `interval: 0` e `5`, `until: "30/03/2027"`, `skipConflicts: true`.
 - Violações → 400 `START_NOT_IN_PATTERN`, 400 `SERIES_TOO_LONG`, 400 `INVALID_RANGE`, 422 `IN_THE_PAST`, 404 recurso inexistente.

@@ -17,7 +17,7 @@ Entra:
   - Com conflito, nesta tarefa: datas destacadas e só "Cancelar" (fecha a prévia); "Reservar só as livres" vem na 11.
   - Mudar qualquer campo depois da prévia descarta a prévia (precisa "Ver datas" de novo).
   - Sucesso: invalida `reservationsKey` e mostra "N reservas criadas" com link para `/minhas-reservas`.
-  - Erros com `ErrorMessage`. A mensagem do 409 de série depende da pergunta P3 do índice.
+  - Erros com `ErrorMessage`. No 409 de série, texto próprio em português com as datas de `conflicts` (ex.: "Estas datas já estão reservadas: 04/02 14:00–15:00, …"), no lugar da mensagem da reserva avulsa ("Este horário acabou de ser reservado por outra pessoa."). A tarefa 11 troca esse comportamento por refazer a prévia.
   - Sem "Repetir", o fluxo atual não muda.
 - Helpers em `time.ts`: dia da semana em SP (`MON`…`SUN`) e soma de dias numa data `YYYY-MM-DD`.
 
@@ -51,4 +51,5 @@ Com `pnpm dev`, em `http://localhost:5173`:
 - Prévia sem `skipped` → "Confirmar série" envia sem `dryRun` e mostra "N reservas criadas" com link para `/minhas-reservas`.
 - Prévia com `skipped` → datas destacadas, sem "Confirmar série".
 - Alterar um campo após a prévia esconde a prévia.
+- 409 de série na confirmação → texto em português listando as datas de `conflicts`.
 - Sem "Repetir" → corpo enviado igual ao teste de caracterização da 02.

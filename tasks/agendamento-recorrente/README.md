@@ -90,6 +90,8 @@ Além dos obrigatórios, por causa do TDD: testes de caracterização (01, 02), 
 |---|----------|----------|-------------|
 | P1 | Campos das ocorrências na prévia | A prévia serve para validar se o recurso está livre nos dias antes de salvar a série. Leitura do plano: cada item da prévia é só `{ start, end }` (recurso e usuário já estão na série). | 07, 10 |
 | P2 | Datas puladas com `skipConflicts` | O usuário precisa ver quais datas não foram salvas. | 08, 11 |
+| P2b | Métricas das datas puladas e da prévia | As datas puladas com `skipConflicts` somam em `reservations.conflicts`. A prévia não registra nada. | 07, 08 |
+| P3 | Mensagem do 409 de série | Mensagem própria de série (violação nova, ex.: `SERIES_CONFLICT`); a Agenda mostra texto em português com as datas em conflito. A reserva avulsa não muda. | 06, 08, 10 |
 | P4 | `skipConflicts: true` antes da tarefa 08 | Recusado com 400. | 06, 08 |
 | P5 | Campo "Até" | Limitado ao período permitido: da data da reserva até +84 dias. | 10 |
 | P6 | Corrida (409) na confirmação | O usuário confirma de novo depois da nova prévia. | 11 |
@@ -97,5 +99,4 @@ Além dos obrigatórios, por causa do TDD: testes de caracterização (01, 02), 
 
 ## Perguntas em aberto
 
-1. **P2 (parte das métricas).** As datas puladas com `skipConflicts: true`, numa criação que deu certo, somam em `reservations.conflicts`? E a prévia (`dryRun`) emite alguma métrica? Bloqueia o teste de métricas da 07 e da 08.
-2. **P3. Mensagem do 409 de série.** Hoje o 409 da reserva avulsa vem da API como `{"statusCode":409,"error":"Conflict","message":"Resource already booked for this time range","traceId":"..."}`. A Agenda não mostra esse texto: no 409 ela troca a mensagem por "Este horário acabou de ser reservado por outra pessoa." e fecha o formulário. Para a série, falta decidir: (a) a API reaproveita a mesma violação `CONFLICT`, com a mesma mensagem, e acrescenta `conflicts`; ou (b) cria uma mensagem própria de série. E, na Agenda, se o 409 de série mostra um texto próprio em português com as datas de `conflicts`. Bloqueia a mensagem do 409 na 06 e o texto do erro na 10.
+Nenhuma. O texto exato em inglês da mensagem de `SERIES_CONFLICT` fica para o PR da tarefa 06 (sugestão: `'One or more occurrences overlap a confirmed reservation'`).

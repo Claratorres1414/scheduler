@@ -28,16 +28,16 @@ Fica de fora:
 - [ ] Cenários cobertos e aprovados:
   1. Série terça/quinta de 3 semanas via API → 201 com 6 ocorrências às 14:00 de SP.
   2. `interval: 2` e `until` inclusivo conferidos na resposta.
-  3. Mesma série de novo → 409 com `conflicts`, nada gravado.
+  3. Mesma série de novo → 409 com a mensagem própria de série e `conflicts`, nada gravado; reserva avulsa em conflito segue com a mensagem atual.
   4. `skipConflicts: true` com 1 conflito → 201 com 1 em `skipped`; todas em conflito → 409.
-  5. `dryRun=true` → 200 sem gravar; sem `recurrence` → 400.
+  5. `dryRun=true` → 200 sem gravar e sem mexer nas métricas; sem `recurrence` → 400.
   6. Erros 400 (`START_NOT_IN_PATTERN`, `SERIES_TOO_LONG`, `INVALID_RANGE`, corpo inválido), 422 (passado), 404 (recurso).
   7. Cancelamento da série com e sem `from`, idempotência, 403 e 404.
   8. Série de `EQUIPMENT`.
   9. Agenda: "Repetir" → "Ver datas" → "Confirmar série"; "Até" limitado a +84 dias; prévia com conflito → "Reservar só as livres" com a lista das datas não salvas.
   10. Minhas reservas: selo e os três modos de cancelar.
   11. Swagger (`/api/docs-json`): `oneOf` na 201, `RecurrenceDto`, `dryRun`, `conflicts` em `ErrorDto`, rota de cancelamento com `from`.
-  12. Métricas `reservations.created`, `reservations.conflicts`, `reservations.cancelled` (por ocorrência) e `reservations.series_created`.
+  12. Métricas `reservations.created`, `reservations.conflicts` (incluindo as datas puladas com `skipConflicts`), `reservations.cancelled` (por ocorrência) e `reservations.series_created`.
 - [ ] `pnpm --filter api test`, `pnpm --filter web test`, `pnpm lint` e `pnpm --filter web build` passando, com saída salva.
 
 ## Testes

@@ -8,7 +8,7 @@
 
 Entra:
 - Query param `dryRun` opcional e booleano (DTO de query com `@IsOptional`, `@IsBoolean` e `@Transform` de `"true"`/`"false"`; o `ValidationPipe` já roda com `transform: true`).
-- `dryRun=true` com `recurrence`: mesmas validações e violações (400/404/422) da criação; mesma checagem de conflito (`findConflicts` da 06); nenhuma escrita.
+- `dryRun=true` com `recurrence`: mesmas validações e violações (400/404/422) da criação; mesma checagem de conflito (`findConflicts` da 06); nenhuma escrita e **nenhuma métrica** (resposta P2: a prévia só serve de prévia, não registra nada).
 - Resposta 200 `ReservationSeriesDto` com `id: null`; `reservations` com as datas livres e `skipped` com as datas em conflito (`reason: 'CONFLICT'`), **independente de** `skipConflicts`. Nunca 409 por conflito, nem quando todas conflitam.
 - Formato de cada item de `reservations` na prévia: **só `{ start, end }`** (resposta P1: a prévia serve para saber se o recurso está livre nos dias; `resource` e `user` já estão no nível da série). No Swagger, um tipo próprio (ex.: `SeriesOccurrencePreviewDto`) no lugar de `ReservationDto` quando `id` é `null`.
 - `dryRun=true` sem `recurrence` → 400 `ErrorDto` (a prévia só existe para série).
@@ -45,4 +45,4 @@ Integração:
 - `dryRun=true` sem `recurrence` → 400.
 - Prévia com violação (`START_NOT_IN_PATTERN`) → 400.
 - `dryRun=false` → comportamento da 06.
-- Métricas: depende da pergunta P2 do índice.
+- Métricas (spies): a prévia, com ou sem conflito, não chama `created.add`, `conflicts.add` nem `series_created.add`.
