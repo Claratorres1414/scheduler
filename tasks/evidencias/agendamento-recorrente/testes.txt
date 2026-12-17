@@ -1,0 +1,148 @@
+# Testes — commit c6cd410
+# Saída com --reporter=verbose, filtrada para nomes de testes e totais (logs da API omitidos).
+
+$ pnpm --filter api exec vitest run --reporter=verbose
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations com recurrence > série livre responde 201 com o formato da série e grava as ocorrências com seriesId
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations com recurrence > a mesma série de novo responde 409 SERIES_CONFLICT com as 6 ocorrências em conflits e nada novo gravado
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations com recurrence > série com 1 ocorrência em conflito responde 409 com conflicts de 1 item e não grava nada
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations com recurrence > reserva avulsa em conflito continua com a mensagem de CONFLICT e sem conflicts
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations com recurrence > série de EQUIPMENT responde 201
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations com recurrence > sem recurrence continua criando reserva avulsa com seriesId null
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > corpo inválido de recurrence responde 400 > daysOfWeek vazio
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > corpo inválido de recurrence responde 400 > daysOfWeek repetido
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > corpo inválido de recurrence responde 400 > dia da semana inexistente
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > corpo inválido de recurrence responde 400 > interval 0
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > corpo inválido de recurrence responde 400 > interval 5
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > corpo inválido de recurrence responde 400 > until em formato brasileiro
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > corpo inválido de recurrence responde 400 > skipConflicts como texto
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > violações de série > START_NOT_IN_PATTERN responde 400 quando o dia de start não está nos dias escolhidos
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > violações de série > SERIES_TOO_LONG responde 400 quando a última ocorrência passa de 12 semanas
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > violações de série > SERIES_TOO_LONG responde 400 quando a série passa de 50 ocorrências
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > violações de série > INVALID_RANGE responde 400 quando until é anterior ao start
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > violações de série > IN_THE_PAST responde 422 quando a primeira ocorrência já passou
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > violações de série > recurso inexistente responde 404
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > métricas por ocorrência > série de 6 soma 6 em created e +1 em series_created
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > métricas por ocorrência > 409 com 6 conflitos soma 6 em conflicts
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > métricas por ocorrência > série de EQUIPMENT usa o resource.type EQUIPMENT
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > skipConflicts: cria só as ocorrências livres > 1 conflito: responde 201, grava 5 ocorrências e devolve a data pulada em skipped
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > skipConflicts: cria só as ocorrências livres > as ocorrências gravadas aparecem em GET /api/me/reservations com seriesId
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > skipConflicts: cria só as ocorrências livres > todas em conflito: responde 409 com conflicts de todas e não grava série nem reserva
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > skipConflicts: cria só as ocorrências livres > skipConflicts false explícito mantém o tudo ou nada: 409 e nada gravado
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > skipConflicts: cria só as ocorrências livres > métricas com skipConflicts > 1 conflito: created +5, conflicts +1 e series_created +1
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > skipConflicts: cria só as ocorrências livres > métricas com skipConflicts > todas em conflito: conflicts +6 e nada de created nem series_created
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations/series/:id/cancel > com from cancela só as ocorrências a partir da data e responde 200 com as 6
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations/series/:id/cancel > sem from cancela todas as futuras e a resposta traz as 6 em ordem
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations/series/:id/cancel > ocorrência que já começou não muda
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations/series/:id/cancel > ocorrência já cancelada mantém o cancelledAt original
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations/series/:id/cancel > repetir a chamada responde 200 com a série inalterada e não soma métricas
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations/series/:id/cancel > outro usuário recebe 403 e nada muda
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations/series/:id/cancel > UUID inexistente responde 404 Series not found
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations/series/:id/cancel > id que não é UUID responde 400
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations/series/:id/cancel > from em formato brasileiro responde 400 e nada muda
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations/series/:id/cancel > POST /api/reservations/<ocorrência>/cancel cancela só ela
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > POST /api/reservations/series/:id/cancel > cancelled soma o número de ocorrências canceladas (com from)
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > prévia com dryRun=true > série livre responde 200 com id null e ocorrências só com start e end, sem gravar nada
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > prévia com dryRun=true > com 1 data em conflito responde 200 com ela em skipped (skipConflicts false)
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > prévia com dryRun=true > com 1 data em conflito responde 200 com ela em skipped (skipConflicts true)
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > prévia com dryRun=true > com todas as datas em conflito responde 200 com reservations vazio
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > prévia com dryRun=true > dryRun=true sem recurrence responde 400 e não grava nada
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > prévia com dryRun=true > violação de série na prévia responde 400 (START_NOT_IN_PATTERN)
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > prévia com dryRun=true > dryRun com valor que não é booleano responde 400
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > prévia com dryRun=true > dryRun=false cria a série como quando o parâmetro não é enviado
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > prévia com dryRun=true > a prévia, com ou sem conflito, não registra métricas
+ ✓ src/reservations/reservations-series.e2e.spec.ts > reservas recorrentes (série semanal) > prévia com dryRun=true > /api/docs documenta o query dryRun e a resposta 200 da prévia
+ ✓ src/reservations/reservations.e2e.spec.ts > reservações (caracterização da API) > POST /api/reservations > cria a reserva e responde 201
+ ✓ src/reservations/reservations.e2e.spec.ts > reservações (caracterização da API) > POST /api/reservations > horário já reservado responde 409 com statusCode, error, message e traceId
+ ✓ src/reservations/reservations.e2e.spec.ts > reservações (caracterização da API) > POST /api/reservations > horário desalinhado de 30 minutos responde 400
+ ✓ src/reservations/reservations.e2e.spec.ts > reservações (caracterização da API) > POST /api/reservations > horário no passado responde 422
+ ✓ src/reservations/reservations.e2e.spec.ts > reservações (caracterização da API) > POST /api/reservations > recurso inexistente responde 404
+ ✓ src/reservations/reservations.e2e.spec.ts > reservações (caracterização da API) > POST /api/reservations > sem X-User-Id responde 401 pelo UserGuard
+ ✓ src/reservations/reservations.e2e.spec.ts > reservações (caracterização da API) > POST /api/reservations > incrementa created ao criar e conflicts ao recusar por sobreposição, com +1
+ ✓ src/reservations/reservations.e2e.spec.ts > reservações (caracterização da API) > seriesId nas respostas de reserva avulsa > POST /api/reservations traz seriesId null
+ ✓ src/reservations/reservations.e2e.spec.ts > reservações (caracterização da API) > seriesId nas respostas de reserva avulsa > GET /api/me/reservations traz seriesId null em cada item
+ ✓ src/reservations/reservations.e2e.spec.ts > reservações (caracterização da API) > seriesId nas respostas de reserva avulsa > GET /api/resources/:id/reservations traz seriesId null em cada item
+ ✓ src/reservations/reservations.e2e.spec.ts > reservações (caracterização da API) > POST /api/reservations/:id/cancel > o dono cancela e responde 200 com status CANCELLED
+ ✓ src/reservations/reservations.e2e.spec.ts > reservações (caracterização da API) > POST /api/reservations/:id/cancel > outro usuário responde 403
+ ✓ src/reservations/reservations.e2e.spec.ts > reservações (caracterização da API) > POST /api/reservations/:id/cancel > cancelar de novo responde 422
+ ✓ src/reservations/reservations.e2e.spec.ts > reservações (caracterização da API) > POST /api/reservations/:id/cancel > incrementa cancelled com +1 ao cancelar
+ ✓ src/reservations/reservation-series.spec.ts > expandOccurrences > semanal simples: terça e quinta por 3 semanas gera 6 ocorrências em ordem
+ ✓ src/reservations/reservation-series.spec.ts > expandOccurrences > interval 2 pula as semanas ímpares
+ ✓ src/reservations/reservation-series.spec.ts > expandOccurrences > until entra na série: existe uma ocorrência exatamente na data until
+ ✓ src/reservations/reservation-series.spec.ts > expandOccurrences > dias de daysOfWeek anteriores a start na primeira semana não entram
+ ✓ src/reservations/reservation-series.spec.ts > expandOccurrences > preserva o horário local de São Paulo em todas as ocorrências
+ ✓ src/reservations/reservation-series.spec.ts > checkNewSeries > devolve null para uma série válida
+ ✓ src/reservations/reservation-series.spec.ts > checkNewSeries > START_NOT_IN_PATTERN quando o dia de start não está em daysOfWeek
+ ✓ src/reservations/reservation-series.spec.ts > checkNewSeries > SERIES_TOO_LONG acima de 12 semanas e passa com a última ocorrência a 84 dias
+ ✓ src/reservations/reservation-series.spec.ts > checkNewSeries > SERIES_TOO_LONG acima de 50 ocorrências e passa com exatamente 50
+ ✓ src/reservations/reservation-series.spec.ts > checkNewSeries > INVALID_RANGE quando until é anterior à data de start
+ ✓ src/reservations/reservation-series.spec.ts > checkNewSeries > repassa a violação da primeira ocorrência: MISALIGNED
+ ✓ src/reservations/reservation-series.spec.ts > checkNewSeries > repassa a violação da primeira ocorrência: IN_THE_PAST
+ ✓ src/reservations/reservation-series.spec.ts > checkNewSeries > ordem das checagens: desalinhada e fora do padrão devolve MISALIGNED
+ ✓ src/reservations/reservation-series.spec.ts > findConflicts > conta a ocorrência com sobreposição parcial
+ ✓ src/reservations/reservation-series.spec.ts > findConflicts > não conta reserva que só encosta na ocorrência
+ ✓ src/reservations/reservation-series.spec.ts > findConflicts > ignora reserva CANCELLED
+ ✓ src/reservations/reservation-series.spec.ts > partitionByConflict > nenhuma em conflito: todas livres, lista de conflitos vazia
+ ✓ src/reservations/reservation-series.spec.ts > partitionByConflict > algumas em conflito: separa livres e conflitos mantendo a ordem
+ ✓ src/reservations/reservation-series.spec.ts > partitionByConflict > todas em conflito: nenhuma livre
+ ✓ src/reservations/reservation-series.spec.ts > partitionByConflict > reserva CANCELLED não torna a ocorrência em conflito
+ ✓ src/reservations/reservation-series.spec.ts > selectCancellable > sem from pega só as futuras CONFIRMED
+ ✓ src/reservations/reservation-series.spec.ts > selectCancellable > com from respeita o dia local de São Paulo: 08:00 do dia entra, 19:00 do dia anterior não
+ ✓ src/reservations/reservation-series.spec.ts > selectCancellable > já iniciada fica de fora, mesmo que esteja CONFIRMED e no dia de from
+ ✓ src/reservations/reservation-series.spec.ts > selectCancellable > já cancelada fica de fora e a lista vazia devolve vazio
+ ✓ src/rooms/room-availability.spec.ts > filterAvailableRooms > exclui sala com capacidade menor que people e inclui a de capacidade igual
+ ✓ src/rooms/room-availability.spec.ts > filterAvailableRooms > não impõe limite superior de capacidade
+ ✓ src/rooms/room-availability.spec.ts > filterAvailableRooms > exclui salas com capacidade nula
+ ✓ src/rooms/room-availability.spec.ts > filterAvailableRooms > exclui sala com reserva CONFIRMED sobreposta total ou parcialmente
+ ✓ src/rooms/room-availability.spec.ts > filterAvailableRooms > reserva que apenas encosta no período não bloqueia a sala
+ ✓ src/rooms/room-availability.spec.ts > filterAvailableRooms > reserva CANCELLED não bloqueia a sala
+ ✓ src/rooms/room-availability.spec.ts > filterAvailableRooms > reserva em outra sala não bloqueia
+ ✓ src/rooms/room-availability.spec.ts > filterAvailableRooms > ordena por capacidade crescente e, no empate, por nome
+ ✓ src/rooms/room-availability.spec.ts > toBusinessInstant > converte data e HH:mm de São Paulo (UTC-3) no instante correto
+ ✓ src/rooms/room-availability.spec.ts > violações repassadas pelas regras de reserva > horário desalinhado
+ ✓ src/rooms/room-availability.spec.ts > violações repassadas pelas regras de reserva > fim antes do início
+ ✓ src/rooms/room-availability.spec.ts > violações repassadas pelas regras de reserva > mais de 4 horas
+ ✓ src/rooms/room-availability.spec.ts > violações repassadas pelas regras de reserva > fora do expediente
+ ✓ src/rooms/room-availability.spec.ts > violações repassadas pelas regras de reserva > data no passado
+ ✓ src/common/all-exceptions.filter.spec.ts > AllExceptionsFilter > inclui conflicts no JSON quando a exceção os traz
+ ✓ src/common/all-exceptions.filter.spec.ts > AllExceptionsFilter > não inclui a chave conflicts quando a exceção não os traz
+ ✓ src/common/all-exceptions.filter.spec.ts > AllExceptionsFilter > descarta outros campos extras do corpo da exceção
+ ✓ src/common/all-exceptions.filter.spec.ts > AllExceptionsFilter > repassa conflicts de uma violação criada com violationError
+ ✓ src/common/all-exceptions.filter.spec.ts > AllExceptionsFilter > mantém o corpo de erro 400 de validação
+ Test Files  5 passed (5)
+      Tests  106 passed (106)
+exit: 0
+
+$ pnpm --filter web exec vitest run --reporter=verbose
+ ✓ src/time.test.ts > businessDayOfWeek > dá o dia da semana em São Paulo ao meio-dia
+ ✓ src/time.test.ts > businessDayOfWeek > usa o dia de São Paulo quando em UTC já é o dia seguinte
+ ✓ src/time.test.ts > businessDayOfWeek > vira o dia exatamente à meia-noite de São Paulo
+ ✓ src/time.test.ts > businessDayOfWeek > segunda e domingo saem como MON e SUN
+ ✓ src/time.test.ts > addDaysToDate > soma 84 dias (limite de 12 semanas) a uma data YYYY-MM-DD
+ ✓ src/time.test.ts > addDaysToDate > atravessa a virada de mês e de ano
+ ✓ src/time.test.ts > addDaysToDate > respeita o ano bissexto
+ ✓ src/time.test.ts > addDaysToDate > aceita dias negativos e zero
+ ✓ src/time.test.ts > businessDateOf > devolve o dia de São Paulo mesmo quando em UTC já é o dia seguinte
+ ✓ src/time.test.ts > businessDateOf > devolve o dia de São Paulo quando em UTC ainda é o dia anterior
+ ✓ src/pages/MyReservationsPage.test.tsx > MyReservationsPage (caracterização do cancelamento) > lista a reserva e cancela ao confirmar a caixa de diálogo
+ ✓ src/pages/MyReservationsPage.test.tsx > MyReservationsPage (caracterização do cancelamento) > não cancela quando a confirmação é recusada
+ ✓ src/pages/MyReservationsPage.test.tsx > MyReservationsPage (série recorrente) > mostra o selo "Série" só nas reservas que têm seriesId
+ ✓ src/pages/MyReservationsPage.test.tsx > MyReservationsPage (série recorrente) > mostra os três botões só em ocorrência de série futura e confirmada
+ ✓ src/pages/AgendaPage.test.tsx > AgendaPage (caracterização do diálogo de reserva) > reserva um horário livre e envia start e end em ISO
+ ✓ src/pages/MyReservationsPage.test.tsx > MyReservationsPage (série recorrente) > "Cancelar esta" cancela só a ocorrência pelo endpoint avulso
+ ✓ src/pages/MyReservationsPage.test.tsx > MyReservationsPage (série recorrente) > "Esta e as próximas" envia from com a data de São Paulo da ocorrência
+ ✓ src/pages/MyReservationsPage.test.tsx > MyReservationsPage (série recorrente) > "Série inteira" cancela a série sem from
+ ✓ src/pages/MyReservationsPage.test.tsx > MyReservationsPage (série recorrente) > não chama a API em nenhuma das três formas quando a confirmação é recusada
+ ✓ src/pages/AgendaPage.test.tsx > AgendaPage (caracterização do diálogo de reserva) > mostra a mensagem de horário já reservado quando a API responde 409
+ ✓ src/pages/AgendaPage.test.tsx > AgendaPage (Repetir: prévia e Confirmar série) > "Repetir" mostra os controles, com o dia do horário marcado e travado e os limites de "Até"
+ ✓ src/pages/AgendaPage.test.tsx > AgendaPage (Repetir: prévia e Confirmar série) > "Ver datas" envia dryRun com a recorrência e lista as datas devolvidas
+ ✓ src/pages/AgendaPage.test.tsx > AgendaPage (Repetir: prévia e Confirmar série) > prévia sem conflito: "Confirmar série" envia sem dryRun e mostra as reservas criadas com link para Minhas reservas
+ ✓ src/pages/AgendaPage.test.tsx > AgendaPage (Repetir: prévia e Confirmar série) > prévia com datas em conflito destaca essas datas, não mostra "Confirmar série" e "Cancelar" fecha a prévia sem gravar
+ ✓ src/pages/AgendaPage.test.tsx > AgendaPage (Repetir: prévia e Confirmar série) > prévia com conflito oferece "Reservar só as livres" e "Cancelar"; "Reservar só as livres" envia skipConflicts sem dryRun
+ ✓ src/pages/AgendaPage.test.tsx > AgendaPage (Repetir: prévia e Confirmar série) > com datas puladas, a confirmação lista as datas que não foram salvas
+ ✓ src/pages/AgendaPage.test.tsx > AgendaPage (Repetir: prévia e Confirmar série) > prévia com todas as datas em conflito mostra só "Cancelar"
+ ✓ src/pages/AgendaPage.test.tsx > AgendaPage (Repetir: prévia e Confirmar série) > mudar um campo depois da prévia esconde a prévia
+ ✓ src/pages/AgendaPage.test.tsx > AgendaPage (Repetir: prévia e Confirmar série) > 409 na confirmação (corrida) refaz a prévia, mostra a data em conflito com aviso e não grava sem novo clique
+ ✓ src/pages/AgendaPage.test.tsx > AgendaPage (Repetir: prévia e Confirmar série) > 409 com nova prévia sem conflito espera um novo clique em "Confirmar série" antes de gravar
+ Test Files  3 passed (3)
+      Tests  30 passed (30)
+exit: 0
