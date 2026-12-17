@@ -173,29 +173,31 @@ export interface ExistingReservation {
 }
 
 /**
- * Ocorrências que se sobrepõem a uma reserva CONFIRMED. Mesmo critério de
+ * Separa as ocorrências em livres e em conflito, mantendo a ordem. Conflito é
+ * sobreposição com reserva CONFIRMED, com o mesmo critério de
  * `startAt < end && endAt > start` usado no banco; encostar não conta.
  */
-export function findConflicts(
-  occurrences: Occurrence[],
-  existing: ExistingReservation[],
-): Occurrence[] {
-  const confirmed = existing.filter((r) => r.status === 'CONFIRMED');
-  return occurrences.filter((occurrence) =>
-    confirmed.some(
-      (r) => r.startAt < occurrence.end && r.endAt > occurrence.start,
-    ),
-  );
-}
-
-/** Separa as ocorrências livres das que se sobrepõem a uma reserva CONFIRMED. */
 export function partitionByConflict(
   occurrences: Occurrence[],
   existing: ExistingReservation[],
 ): { free: Occurrence[]; conflicts: Occurrence[] } {
-  const conflicts = findConflicts(occurrences, existing);
-  const free = occurrences.filter((o) => !conflicts.includes(o));
-  return { free, conflicts };
+  const confirmed = existing.filter((r) => r.status === 'CONFIRMED');
+  const overlaps = (occurrence: Occurrence) =>
+    confirmed.some(
+      (r) => r.startAt < occurrence.end && r.endAt > occurrence.start,
+    );
+  return {
+    free: occurrences.filter((occurrence) => !overlaps(occurrence)),
+    conflicts: occurrences.filter(overlaps),
+  };
+}
+
+/** Ocorrências que se sobrepõem a uma reserva CONFIRMED. */
+export function findConflicts(
+  occurrences: Occurrence[],
+  existing: ExistingReservation[],
+): Occurrence[] {
+  return partitionByConflict(occurrences, existing).conflicts;
 }
 
 export interface SeriesOccurrence {

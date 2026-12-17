@@ -1,4 +1,5 @@
 import { TZDate } from '@date-fns/tz';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import {
@@ -876,6 +877,239 @@ describe('reservas recorrentes (série semanal)', () => {
 
       expect(totalAdded(cancelledSpy)).toBe(4);
       expect(cancelledSpy).toHaveBeenCalledWith(4, ROOM_METRIC);
+    });
+  });
+
+  describe('prévia com dryRun=true', () => {
+    const PREVIEW = '/api/reservations?dryRun=true';
+    const onlyStartAndEnd = (item: object) =>
+      Object.keys(item).sort().join(',') === 'end,start';
+
+    it('série livre responde 200 com id null e ocorrências só com start e end, sem gravar nada', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      const startDate = nextOn('TUE');
+
+      const before = await request(app.getHttpServer())
+        .get('/api/me/reservations?scope=upcoming')
+        .set('X-User-Id', user.id)
+        .expect(200);
+
+      const res = await request(app.getHttpServer())
+        .post(PREVIEW)
+        .set('X-User-Id', user.id)
+        .send(tueThuBody(room.id, startDate))
+        .expect(200);
+
+      expect(res.body).toMatchObject({
+        id: null,
+        resource: { id: room.id, type: 'ROOM' },
+        user: { id: user.id },
+        daysOfWeek: ['TUE', 'THU'],
+        interval: 1,
+        until: addDays(startDate, 16),
+        skipped: [],
+      });
+      expect(res.body.reservations).toEqual(
+        [0, 2, 7, 9, 14, 16].map((n) => ({
+          start: at(addDays(startDate, n), 14),
+          end: at(addDays(startDate, n), 15),
+        })),
+      );
+      expect(res.body.reservations.every(onlyStartAndEnd)).toBe(true);
+
+      const after = await request(app.getHttpServer())
+        .get('/api/me/reservations?scope=upcoming')
+        .set('X-User-Id', user.id)
+        .expect(200);
+      expect(after.body).toEqual(before.body);
+      expect(await db.reservation.count()).toBe(0);
+      expect(await db.reservationSeries.count()).toBe(0);
+    });
+
+    it.each([false, true])(
+      'com 1 data em conflito responde 200 com ela em skipped (skipConflicts %s)',
+      async (skipConflicts) => {
+        const owner = await createUser();
+        const room = await createResource('ROOM');
+        const startDate = nextOn('TUE');
+        const clashDate = addDays(startDate, 2);
+        await db.reservation.create({
+          data: {
+            resourceId: room.id,
+            userId: owner.id,
+            startAt: new Date(at(clashDate, 14)),
+            endAt: new Date(at(clashDate, 15)),
+          },
+        });
+        const user = await createUser();
+        const body = tueThuBody(room.id, startDate);
+
+        const res = await request(app.getHttpServer())
+          .post(PREVIEW)
+          .set('X-User-Id', user.id)
+          .send({ ...body, recurrence: { ...body.recurrence, skipConflicts } })
+          .expect(200);
+
+        expect(res.body.id).toBeNull();
+        expect(res.body.reservations).toHaveLength(5);
+        expect(res.body.reservations).not.toContainEqual({
+          start: at(clashDate, 14),
+          end: at(clashDate, 15),
+        });
+        expect(res.body.skipped).toEqual([
+          {
+            start: at(clashDate, 14),
+            end: at(clashDate, 15),
+            reason: 'CONFLICT',
+          },
+        ]);
+        expect(await db.reservation.count()).toBe(1);
+        expect(await db.reservationSeries.count()).toBe(0);
+      },
+    );
+
+    it('com todas as datas em conflito responde 200 com reservations vazio', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      const body = tueThuBody(room.id);
+      await request(app.getHttpServer())
+        .post('/api/reservations')
+        .set('X-User-Id', user.id)
+        .send(body)
+        .expect(201);
+
+      const res = await request(app.getHttpServer())
+        .post(PREVIEW)
+        .set('X-User-Id', user.id)
+        .send(body)
+        .expect(200);
+
+      expect(res.body.id).toBeNull();
+      expect(res.body.reservations).toEqual([]);
+      expect(res.body.skipped).toHaveLength(6);
+      expect(
+        res.body.skipped.every(
+          (s: { reason: string }) => s.reason === 'CONFLICT',
+        ),
+      ).toBe(true);
+      expect(await db.reservation.count()).toBe(6);
+      expect(await db.reservationSeries.count()).toBe(1);
+    });
+
+    it('dryRun=true sem recurrence responde 400 e não grava nada', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      const startDate = nextOn('TUE');
+
+      const res = await request(app.getHttpServer())
+        .post(PREVIEW)
+        .set('X-User-Id', user.id)
+        .send({
+          resourceId: room.id,
+          start: at(startDate, 14),
+          end: at(startDate, 15),
+        });
+
+      expect(res.status).toBe(400);
+      expect(await db.reservation.count()).toBe(0);
+    });
+
+    it('violação de série na prévia responde 400 (START_NOT_IN_PATTERN)', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      const wednesday = nextOn('WED');
+
+      const res = await request(app.getHttpServer())
+        .post(PREVIEW)
+        .set('X-User-Id', user.id)
+        .send({
+          resourceId: room.id,
+          start: at(wednesday, 14),
+          end: at(wednesday, 15),
+          recurrence: {
+            daysOfWeek: ['TUE', 'THU'],
+            until: addDays(wednesday, 16),
+          },
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.message).toBe(
+        'start must fall on one of the selected days of the week',
+      );
+    });
+
+    it('dryRun com valor que não é booleano responde 400', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+
+      const res = await request(app.getHttpServer())
+        .post('/api/reservations?dryRun=talvez')
+        .set('X-User-Id', user.id)
+        .send(tueThuBody(room.id));
+
+      expect(res.status).toBe(400);
+      expect(await db.reservationSeries.count()).toBe(0);
+    });
+
+    it('dryRun=false cria a série como quando o parâmetro não é enviado', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+
+      await request(app.getHttpServer())
+        .post('/api/reservations?dryRun=false')
+        .set('X-User-Id', user.id)
+        .send(tueThuBody(room.id))
+        .expect(201);
+
+      expect(await db.reservationSeries.count()).toBe(1);
+      expect(await db.reservation.count()).toBe(6);
+    });
+
+    it('a prévia, com ou sem conflito, não registra métricas', async () => {
+      const owner = await createUser();
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      const startDate = nextOn('TUE');
+      await db.reservation.create({
+        data: {
+          resourceId: room.id,
+          userId: owner.id,
+          startAt: new Date(at(addDays(startDate, 2), 14)),
+          endAt: new Date(at(addDays(startDate, 2), 15)),
+        },
+      });
+      const createdSpy = vi.spyOn(reservationMetrics.created, 'add');
+      const conflictsSpy = vi.spyOn(reservationMetrics.conflicts, 'add');
+      const seriesSpy = vi.spyOn(reservationMetrics.seriesCreated, 'add');
+
+      await request(app.getHttpServer())
+        .post(PREVIEW)
+        .set('X-User-Id', user.id)
+        .send(tueThuBody(room.id, startDate))
+        .expect(200);
+      await request(app.getHttpServer())
+        .post(PREVIEW)
+        .set('X-User-Id', user.id)
+        .send(tueThuBody(room.id, addDays(startDate, 28)))
+        .expect(200);
+
+      expect(createdSpy).not.toHaveBeenCalled();
+      expect(conflictsSpy).not.toHaveBeenCalled();
+      expect(seriesSpy).not.toHaveBeenCalled();
+    });
+
+    it('/api/docs documenta o query dryRun e a resposta 200 da prévia', () => {
+      const document = SwaggerModule.createDocument(
+        app,
+        new DocumentBuilder().build(),
+      );
+      const post = document.paths['/api/reservations']?.post;
+
+      expect(post?.parameters).toContainEqual(
+        expect.objectContaining({ name: 'dryRun', in: 'query' }),
+      );
+      expect(post?.responses).toHaveProperty('200');
     });
   });
 });
