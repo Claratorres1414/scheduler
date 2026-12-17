@@ -164,3 +164,25 @@ export function checkNewSeries(
 
   return null;
 }
+
+export interface ExistingReservation {
+  startAt: Date;
+  endAt: Date;
+  status: 'CONFIRMED' | 'CANCELLED';
+}
+
+/**
+ * Ocorrências que se sobrepõem a uma reserva CONFIRMED. Mesmo critério de
+ * `startAt < end && endAt > start` usado no banco; encostar não conta.
+ */
+export function findConflicts(
+  occurrences: Occurrence[],
+  existing: ExistingReservation[],
+): Occurrence[] {
+  const confirmed = existing.filter((r) => r.status === 'CONFIRMED');
+  return occurrences.filter((occurrence) =>
+    confirmed.some(
+      (r) => r.startAt < occurrence.end && r.endAt > occurrence.start,
+    ),
+  );
+}

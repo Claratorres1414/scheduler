@@ -6,14 +6,25 @@ import { PrismaService } from '../prisma.service';
 import { reservationMetrics } from '../telemetry/reservation-metrics';
 import {
   CreateReservationDto,
+  RecurrenceDto,
   ReservationDto,
   ReservationScope,
+  ReservationSeriesDto,
 } from './reservation.dto';
 import {
+  encodeDaysOfWeek,
   reservationInclude,
+  seriesInclude,
   toReservationResponse,
+  toSeriesResponse,
 } from './reservation.mapper';
 import { checkCancellation, checkNewReservation } from './reservation-rules';
+import {
+  checkNewSeries,
+  expandOccurrences,
+  findConflicts,
+  SeriesPattern,
+} from './reservation-series';
 
 const SCOPES = {
   [ReservationScope.Upcoming]: (now: Date) => ({
@@ -32,7 +43,12 @@ export class ReservationsService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(user: User, dto: CreateReservationDto): Promise<ReservationDto> {
+  async create(
+    user: User,
+    dto: CreateReservationDto,
+  ): Promise<ReservationDto | ReservationSeriesDto> {
+    if (dto.recurrence) return this.createSeries(user, dto, dto.recurrence);
+
     const start = new Date(dto.start);
     const end = new Date(dto.end);
     trace.getActiveSpan()?.setAttribute('resource.id', dto.resourceId);
@@ -88,6 +104,111 @@ export class ReservationsService {
       'Reservation created',
     );
     return toReservationResponse(created);
+  }
+
+  /** Série tudo ou nada: ou grava todas as ocorrências, ou nenhuma. */
+  private async createSeries(
+    user: User,
+    dto: CreateReservationDto,
+    recurrence: RecurrenceDto,
+  ): Promise<ReservationSeriesDto> {
+    const start = new Date(dto.start);
+    const end = new Date(dto.end);
+    trace.getActiveSpan()?.setAttribute('resource.id', dto.resourceId);
+
+    const pattern: SeriesPattern = {
+      start,
+      end,
+      daysOfWeek: recurrence.daysOfWeek,
+      interval: recurrence.interval ?? 1,
+      until: recurrence.until,
+    };
+    const violation = checkNewSeries(pattern, new Date());
+    if (violation) throw violationError(violation);
+
+    const resource = await this.prisma.resource.findUnique({
+      where: { id: dto.resourceId },
+    });
+    if (!resource) throw violationError({ kind: 'RESOURCE_NOT_FOUND' });
+    const attributes = { 'resource.type': resource.type };
+
+    const occurrences = expandOccurrences(pattern);
+    const firstStart = occurrences[0].start;
+    const lastEnd = new Date(
+      Math.max(...occurrences.map((o) => o.end.getTime())),
+    );
+
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.reservation.findMany({
+        where: {
+          resourceId: resource.id,
+          status: 'CONFIRMED',
+          startAt: { lt: lastEnd },
+          endAt: { gt: firstStart },
+        },
+        select: { startAt: true, endAt: true, status: true },
+      });
+      const conflicts = findConflicts(occurrences, existing);
+      if (conflicts.length > 0) return { kind: 'conflict' as const, conflicts };
+
+      const series = await tx.reservationSeries.create({
+        data: {
+          resourceId: resource.id,
+          userId: user.id,
+          daysOfWeek: encodeDaysOfWeek(recurrence.daysOfWeek),
+          interval: pattern.interval,
+          until: recurrence.until,
+          reservations: {
+            create: occurrences.map((o) => ({
+              resourceId: resource.id,
+              userId: user.id,
+              startAt: o.start,
+              endAt: o.end,
+            })),
+          },
+        },
+        include: seriesInclude,
+      });
+      return { kind: 'created' as const, series };
+    });
+
+    if (outcome.kind === 'conflict') {
+      reservationMetrics.conflicts.add(outcome.conflicts.length, attributes);
+      this.logger.warn(
+        {
+          'resource.id': resource.id,
+          'user.id': user.id,
+          start,
+          end,
+          conflicts: outcome.conflicts.length,
+        },
+        'Reservation series conflict',
+      );
+      throw violationError(
+        { kind: 'SERIES_CONFLICT' },
+        {
+          conflicts: outcome.conflicts.map((c) => ({
+            start: c.start,
+            end: c.end,
+          })),
+        },
+      );
+    }
+
+    const { series } = outcome;
+    trace.getActiveSpan()?.setAttribute('series.id', series.id);
+    reservationMetrics.created.add(series.reservations.length, attributes);
+    reservationMetrics.seriesCreated.add(1, attributes);
+    this.logger.log(
+      {
+        'series.id': series.id,
+        'resource.id': resource.id,
+        'user.id': user.id,
+        occurrences: series.reservations.length,
+      },
+      'Reservation series created',
+    );
+    return toSeriesResponse(series);
   }
 
   async listMine(
