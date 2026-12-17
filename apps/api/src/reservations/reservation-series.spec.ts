@@ -1,0 +1,201 @@
+import { TZDate } from '@date-fns/tz';
+import { describe, expect, it } from 'vitest';
+import { toBusinessInstant } from '../rooms/room-availability';
+import { BUSINESS_TZ } from './reservation-rules';
+import {
+  checkNewSeries,
+  DayOfWeek,
+  expandOccurrences,
+  SeriesPattern,
+} from './reservation-series';
+
+const NOW = toBusinessInstant('2026-12-01', '00:00');
+
+const pad = (value: number) => String(value).padStart(2, '0');
+
+const localLabel = (instant: Date) => {
+  const local = new TZDate(instant, BUSINESS_TZ);
+  return `${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())} ${pad(local.getHours())}:${pad(local.getMinutes())}`;
+};
+
+const pattern = (overrides: Partial<SeriesPattern> = {}): SeriesPattern => ({
+  start: toBusinessInstant('2027-01-05', '14:00'),
+  end: toBusinessInstant('2027-01-05', '15:00'),
+  daysOfWeek: [DayOfWeek.TUE, DayOfWeek.THU],
+  interval: 1,
+  until: '2027-01-21',
+  ...overrides,
+});
+
+describe('expandOccurrences', () => {
+  it('semanal simples: terça e quinta por 3 semanas gera 6 ocorrências em ordem', () => {
+    const occurrences = expandOccurrences(pattern());
+    expect(occurrences.map((o) => localLabel(o.start))).toEqual([
+      '2027-01-05 14:00',
+      '2027-01-07 14:00',
+      '2027-01-12 14:00',
+      '2027-01-14 14:00',
+      '2027-01-19 14:00',
+      '2027-01-21 14:00',
+    ]);
+  });
+
+  it('interval 2 pula as semanas ímpares', () => {
+    const occurrences = expandOccurrences(
+      pattern({ interval: 2, until: '2027-01-31' }),
+    );
+    expect(occurrences.map((o) => localLabel(o.start))).toEqual([
+      '2027-01-05 14:00',
+      '2027-01-07 14:00',
+      '2027-01-19 14:00',
+      '2027-01-21 14:00',
+    ]);
+  });
+
+  it('until entra na série: existe uma ocorrência exatamente na data until', () => {
+    const occurrences = expandOccurrences(
+      pattern({ daysOfWeek: [DayOfWeek.TUE], until: '2027-01-19' }),
+    );
+    expect(localLabel(occurrences[occurrences.length - 1].start)).toBe(
+      '2027-01-19 14:00',
+    );
+  });
+
+  it('dias de daysOfWeek anteriores a start na primeira semana não entram', () => {
+    const occurrences = expandOccurrences(
+      pattern({
+        start: toBusinessInstant('2027-01-07', '14:00'),
+        end: toBusinessInstant('2027-01-07', '15:00'),
+        until: '2027-01-14',
+      }),
+    );
+    expect(occurrences.map((o) => localLabel(o.start))).toEqual([
+      '2027-01-07 14:00',
+      '2027-01-12 14:00',
+      '2027-01-14 14:00',
+    ]);
+  });
+
+  it('preserva o horário local de São Paulo em todas as ocorrências', () => {
+    const occurrences = expandOccurrences(pattern({ until: '2027-02-28' }));
+    expect(occurrences.length).toBeGreaterThan(1);
+    for (const occurrence of occurrences) {
+      const local = new TZDate(occurrence.start, BUSINESS_TZ);
+      expect(`${pad(local.getHours())}:${pad(local.getMinutes())}`).toBe(
+        '14:00',
+      );
+      expect(occurrence.end.getTime() - occurrence.start.getTime()).toBe(
+        60 * 60 * 1000,
+      );
+    }
+  });
+});
+
+describe('checkNewSeries', () => {
+  it('devolve null para uma série válida', () => {
+    expect(checkNewSeries(pattern(), NOW)).toBeNull();
+  });
+
+  it('START_NOT_IN_PATTERN quando o dia de start não está em daysOfWeek', () => {
+    const violation = checkNewSeries(
+      pattern({
+        start: toBusinessInstant('2027-01-06', '14:00'),
+        end: toBusinessInstant('2027-01-06', '15:00'),
+      }),
+      NOW,
+    );
+    expect(violation).toEqual({ kind: 'START_NOT_IN_PATTERN' });
+  });
+
+  it('SERIES_TOO_LONG acima de 12 semanas e passa com a última ocorrência a 84 dias', () => {
+    const tooLong = checkNewSeries(
+      pattern({ daysOfWeek: [DayOfWeek.TUE], until: '2027-04-06' }),
+      NOW,
+    );
+    expect(tooLong).toEqual({ kind: 'SERIES_TOO_LONG' });
+
+    const atLimit = checkNewSeries(
+      pattern({ daysOfWeek: [DayOfWeek.TUE], until: '2027-03-30' }),
+      NOW,
+    );
+    expect(atLimit).toBeNull();
+  });
+
+  it('SERIES_TOO_LONG acima de 50 ocorrências e passa com exatamente 50', () => {
+    const weekdays = [
+      DayOfWeek.MON,
+      DayOfWeek.TUE,
+      DayOfWeek.WED,
+      DayOfWeek.THU,
+      DayOfWeek.FRI,
+    ];
+    const monday = {
+      start: toBusinessInstant('2027-01-04', '14:00'),
+      end: toBusinessInstant('2027-01-04', '15:00'),
+      daysOfWeek: weekdays,
+    };
+
+    const fifty = expandOccurrences(
+      pattern({ ...monday, until: '2027-03-12' }),
+    );
+    expect(fifty).toHaveLength(50);
+    expect(
+      checkNewSeries(pattern({ ...monday, until: '2027-03-12' }), NOW),
+    ).toBeNull();
+
+    expect(
+      checkNewSeries(pattern({ ...monday, until: '2027-03-16' }), NOW),
+    ).toEqual({ kind: 'SERIES_TOO_LONG' });
+  });
+
+  it('INVALID_RANGE quando until é anterior à data de start', () => {
+    expect(checkNewSeries(pattern({ until: '2027-01-04' }), NOW)).toEqual({
+      kind: 'INVALID_RANGE',
+    });
+  });
+
+  it('repassa a violação da primeira ocorrência: MISALIGNED', () => {
+    const misaligned = checkNewSeries(
+      pattern({
+        start: new Date(
+          toBusinessInstant('2027-01-05', '14:00').getTime() + 15 * 60 * 1000,
+        ),
+        end: new Date(
+          toBusinessInstant('2027-01-05', '15:00').getTime() + 15 * 60 * 1000,
+        ),
+        daysOfWeek: [DayOfWeek.TUE],
+      }),
+      NOW,
+    );
+    expect(misaligned).toEqual({ kind: 'MISALIGNED' });
+  });
+
+  it('repassa a violação da primeira ocorrência: IN_THE_PAST', () => {
+    const violation = checkNewSeries(
+      pattern({
+        start: toBusinessInstant('2026-11-03', '14:00'),
+        end: toBusinessInstant('2026-11-03', '15:00'),
+        daysOfWeek: [DayOfWeek.TUE],
+        until: '2026-11-17',
+      }),
+      NOW,
+    );
+    expect(violation).toEqual({ kind: 'IN_THE_PAST' });
+  });
+
+  it('ordem das checagens: desalinhada e fora do padrão devolve MISALIGNED', () => {
+    const violation = checkNewSeries(
+      pattern({
+        start: new Date(
+          toBusinessInstant('2027-01-06', '14:00').getTime() + 15 * 60 * 1000,
+        ),
+        end: new Date(
+          toBusinessInstant('2027-01-06', '15:00').getTime() + 15 * 60 * 1000,
+        ),
+        daysOfWeek: [DayOfWeek.TUE],
+      }),
+      NOW,
+    );
+    expect(violation).toEqual({ kind: 'MISALIGNED' });
+  });
+});

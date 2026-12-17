@@ -39,6 +39,15 @@ export const VIOLATIONS = {
   },
   RESOURCE_NOT_FOUND: { status: 404, message: 'Resource not found' },
   RESERVATION_NOT_FOUND: { status: 404, message: 'Reservation not found' },
+  SERIES_TOO_LONG: {
+    status: 400,
+    message: 'Recurring series cannot exceed 12 weeks or 50 occurrences',
+  },
+  START_NOT_IN_PATTERN: {
+    status: 400,
+    message: 'start must fall on one of the selected days of the week',
+  },
+  SERIES_NOT_FOUND: { status: 404, message: 'Series not found' },
 } as const satisfies Record<string, { status: number; message: string }>;
 
 export type RuleViolation = { kind: keyof typeof VIOLATIONS };
