@@ -31,3 +31,7 @@ export function atBusinessTime(
     ).getTime(),
   );
 }
+
+/** Data local de São Paulo do instante, no formato `YYYY-MM-DD`. */
+export const businessDateOf = (instant: Date) =>
+  format(instant, 'yyyy-MM-dd', inBusinessTz);
