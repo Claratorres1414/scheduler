@@ -1,6 +1,6 @@
 # Agendamento recorrente: plano de implementação
 
-Plano derivado de [`../agendamento-recorrente.md`](../agendamento-recorrente.md). As decisões da especificação estão fechadas. As respostas às perguntas do plano estão em [Respostas incorporadas](#respostas-incorporadas); o que ainda falta está em [Perguntas em aberto](#perguntas-em-aberto).
+Plano derivado de [`../agendamento-recorrente.md`](../agendamento-recorrente.md). As decisões da especificação estão fechadas. As respostas às perguntas do plano estão em [Respostas incorporadas](#respostas-incorporadas). Não há perguntas em aberto.
 
 ## Regras para todas as tarefas
 
