@@ -151,3 +151,29 @@
   margin-left: 8px;
   font-size: 13px;
 }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.unsaved {
+  align-self: stretch;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.unsaved p {
+  margin: 0 0 4px;
+  color: var(--muted);
+}
+
+.unsaved ul {
+  margin: 0;
+  padding-left: 18px;
+  font-variant-numeric: tabular-nums;
+}

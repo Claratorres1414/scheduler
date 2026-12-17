@@ -1,7 +1,7 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockApi } from '../test/fetch';
+import { type ApiResponse, mockApi } from '../test/fetch';
 import { renderWithProviders } from '../test/render';
 import { AgendaPage } from './AgendaPage';
 
@@ -144,6 +144,25 @@ const CREATED_SERIES = {
   skipped: [],
 };
 
+/** Criação com `skipConflicts`: a segunda ocorrência ficou de fora. */
+const SKIPPED_SERIES = {
+  ...CREATED_SERIES,
+  reservations: [
+    CREATED_SERIES.reservations[0],
+    CREATED_SERIES.reservations[2],
+  ],
+  skipped: [{ ...OCCURRENCE_2, reason: 'CONFLICT' }],
+};
+
+const PREVIEW_ALL_CONFLICT = {
+  ...PREVIEW_FREE,
+  reservations: [],
+  skipped: [OCCURRENCE_1, OCCURRENCE_2, OCCURRENCE_3].map((occurrence) => ({
+    ...occurrence,
+    reason: 'CONFLICT',
+  })),
+};
+
 /** Mock de POST /api/reservations: prévia com `dryRun=true`, criação sem ele. */
 function seriesApi(
   preview: unknown,
@@ -161,6 +180,33 @@ function seriesApi(
         : create,
   });
 }
+
+/**
+ * Como `seriesApi`, mas cada `dryRun` e cada criação devolvem a próxima
+ * resposta da fila: simula a agenda mudando entre a prévia e o envio.
+ */
+function seriesApiInSequence(previews: unknown[], creates: ApiResponse[]) {
+  const queuedPreviews = [...previews];
+  const queuedCreates = [...creates];
+  return mockApi({
+    'GET /api/resources': { body: [ROOM] },
+    'GET /api/resources/room-1/reservations': { body: [] },
+    'POST /api/reservations': (call) =>
+      call.search.get('dryRun') === 'true'
+        ? { status: 200, body: queuedPreviews.shift() }
+        : (queuedCreates.shift() as ApiResponse),
+  });
+}
+
+const CONFLICT_409 = {
+  status: 409,
+  body: {
+    statusCode: 409,
+    error: 'Conflict',
+    message: 'One or more occurrences overlap a confirmed reservation',
+    conflicts: [OCCURRENCE_2],
+  },
+};
 
 /** Abre o horário das 14:00, marca "Repetir" e põe a data final de 19/01. */
 async function fillRecurrence(user: ReturnType<typeof userEvent.setup>) {
@@ -246,8 +292,8 @@ describe('AgendaPage (Repetir: prévia e Confirmar série)', () => {
     });
   });
 
-  it('prévia com datas em conflito destaca essas datas, não mostra "Confirmar série" e "Cancelar" fecha a prévia', async () => {
-    seriesApi(PREVIEW_WITH_CONFLICT);
+  it('prévia com datas em conflito destaca essas datas, não mostra "Confirmar série" e "Cancelar" fecha a prévia sem gravar', async () => {
+    const api = seriesApi(PREVIEW_WITH_CONFLICT);
     renderWithProviders(<AgendaPage />, { route: AGENDA_ROUTE });
     const user = userEvent.setup();
 
@@ -269,6 +315,85 @@ describe('AgendaPage (Repetir: prévia e Confirmar série)', () => {
     expect(screen.queryByText('Em conflito')).not.toBeInTheDocument();
     expect(
       screen.queryByText('05/01/2027 14:00–14:30'),
+    ).not.toBeInTheDocument();
+    expect(
+      api.calls.some(
+        (call) => call.method === 'POST' && !call.search.has('dryRun'),
+      ),
+    ).toBe(false);
+  });
+
+  it('prévia com conflito oferece "Reservar só as livres" e "Cancelar"; "Reservar só as livres" envia skipConflicts sem dryRun', async () => {
+    const api = seriesApi(PREVIEW_WITH_CONFLICT, {
+      status: 201,
+      body: SKIPPED_SERIES,
+    });
+    renderWithProviders(<AgendaPage />, { route: AGENDA_ROUTE });
+    const user = userEvent.setup();
+
+    await fillRecurrence(user);
+    await user.click(screen.getByRole('button', { name: 'Ver datas' }));
+    expect(
+      await screen.findByRole('button', { name: 'Reservar só as livres' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Cancelar' }),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Reservar só as livres' }),
+    );
+
+    expect(await screen.findByText(/2 reservas criadas/)).toBeInTheDocument();
+    const posts = api.calls.filter((call) => call.method === 'POST');
+    expect(posts).toHaveLength(2);
+    expect(posts[1].search.has('dryRun')).toBe(false);
+    expect(posts[1].body).toEqual({
+      resourceId: 'room-1',
+      start: '2027-01-05T17:00:00.000Z',
+      end: '2027-01-05T17:30:00.000Z',
+      recurrence: {
+        daysOfWeek: ['TUE'],
+        interval: 1,
+        until: '2027-01-19',
+        skipConflicts: true,
+      },
+    });
+  });
+
+  it('com datas puladas, a confirmação lista as datas que não foram salvas', async () => {
+    seriesApi(PREVIEW_WITH_CONFLICT, { status: 201, body: SKIPPED_SERIES });
+    renderWithProviders(<AgendaPage />, { route: AGENDA_ROUTE });
+    const user = userEvent.setup();
+
+    await fillRecurrence(user);
+    await user.click(screen.getByRole('button', { name: 'Ver datas' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Reservar só as livres' }),
+    );
+
+    expect(await screen.findByText(/2 reservas criadas/)).toBeInTheDocument();
+    const unsaved = screen.getByRole('list', { name: 'Datas não salvas' });
+    const items = within(unsaved).getAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveTextContent('12/01/2027 14:00–14:30');
+  });
+
+  it('prévia com todas as datas em conflito mostra só "Cancelar"', async () => {
+    seriesApi(PREVIEW_ALL_CONFLICT);
+    renderWithProviders(<AgendaPage />, { route: AGENDA_ROUTE });
+    const user = userEvent.setup();
+
+    await fillRecurrence(user);
+    await user.click(screen.getByRole('button', { name: 'Ver datas' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Cancelar' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Reservar só as livres' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Confirmar série' }),
     ).not.toBeInTheDocument();
   });
 
@@ -296,16 +421,11 @@ describe('AgendaPage (Repetir: prévia e Confirmar série)', () => {
     ).toBeInTheDocument();
   });
 
-  it('409 de série na confirmação lista as datas em conflito, em português', async () => {
-    seriesApi(PREVIEW_FREE, {
-      status: 409,
-      body: {
-        statusCode: 409,
-        error: 'Conflict',
-        message: 'One or more occurrences overlap a confirmed reservation',
-        conflicts: [OCCURRENCE_2, OCCURRENCE_3],
-      },
-    });
+  it('409 na confirmação (corrida) refaz a prévia, mostra a data em conflito com aviso e não grava sem novo clique', async () => {
+    const api = seriesApiInSequence(
+      [PREVIEW_FREE, PREVIEW_WITH_CONFLICT],
+      [CONFLICT_409],
+    );
     renderWithProviders(<AgendaPage />, { route: AGENDA_ROUTE });
     const user = userEvent.setup();
 
@@ -316,15 +436,60 @@ describe('AgendaPage (Repetir: prévia e Confirmar série)', () => {
     );
 
     expect(
-      await screen.findByText(
-        'Estas datas já estão reservadas: 12/01/2027 14:00–14:30, 19/01/2027 14:00–14:30',
-      ),
+      await screen.findByText(/A agenda mudou desde a prévia/),
     ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByText('12/01/2027 14:00–14:30').closest('li'),
+      ).toHaveTextContent('Em conflito'),
+    );
     expect(
-      screen.queryByText(
-        'Este horário acabou de ser reservado por outra pessoa.',
-      ),
+      screen.queryByRole('button', { name: 'Confirmar série' }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Cancelar' }),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/reservas criadas/)).not.toBeInTheDocument();
+    const posts = api.calls.filter((call) => call.method === 'POST');
+    expect(posts.map((call) => call.search.get('dryRun'))).toEqual([
+      'true',
+      null,
+      'true',
+    ]);
+  });
+
+  it('409 com nova prévia sem conflito espera um novo clique em "Confirmar série" antes de gravar', async () => {
+    const api = seriesApiInSequence(
+      [PREVIEW_FREE, PREVIEW_FREE],
+      [CONFLICT_409, { status: 201, body: CREATED_SERIES }],
+    );
+    renderWithProviders(<AgendaPage />, { route: AGENDA_ROUTE });
+    const user = userEvent.setup();
+
+    await fillRecurrence(user);
+    await user.click(screen.getByRole('button', { name: 'Ver datas' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Confirmar série' }),
+    );
+
+    expect(
+      await screen.findByText(/A agenda mudou desde a prévia/),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        api.calls.filter((call) => call.search.get('dryRun') === 'true'),
+      ).toHaveLength(2),
+    );
+    const creations = () =>
+      api.calls.filter(
+        (call) => call.method === 'POST' && !call.search.has('dryRun'),
+      );
+    expect(creations()).toHaveLength(1);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Confirmar série' }),
+    );
+    expect(await screen.findByText(/3 reservas criadas/)).toBeInTheDocument();
+    expect(creations()).toHaveLength(2);
   });
 });
