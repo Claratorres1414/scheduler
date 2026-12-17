@@ -1,6 +1,10 @@
 import type { Prisma } from '../generated/prisma/client';
-import type { ReservationDto, ReservationSeriesDto } from './reservation.dto';
-import { DayOfWeek } from './reservation-series';
+import type {
+  ReservationDto,
+  ReservationSeriesDto,
+  ReservationSeriesPreviewDto,
+} from './reservation.dto';
+import { DayOfWeek, Occurrence } from './reservation-series';
 
 export const reservationInclude = {
   resource: { select: { id: true, name: true, type: true } },
@@ -47,6 +51,36 @@ export const seriesInclude = {
 type SeriesRow = Prisma.ReservationSeriesGetPayload<{
   include: typeof seriesInclude;
 }>;
+
+export interface SeriesPreviewInput {
+  resource: ReservationSeriesPreviewDto['resource'];
+  user: ReservationSeriesPreviewDto['user'];
+  daysOfWeek: DayOfWeek[];
+  interval: number;
+  until: string;
+  free: Occurrence[];
+  conflicts: Occurrence[];
+}
+
+/** Prévia (`dryRun`): datas livres em `reservations` e em conflito em `skipped`. */
+export function toSeriesPreviewResponse(
+  input: SeriesPreviewInput,
+): ReservationSeriesPreviewDto {
+  return {
+    id: null,
+    resource: input.resource,
+    user: input.user,
+    daysOfWeek: encodeDaysOfWeek(input.daysOfWeek).split(',') as DayOfWeek[],
+    interval: input.interval,
+    until: input.until,
+    reservations: input.free.map((o) => ({ start: o.start, end: o.end })),
+    skipped: input.conflicts.map((o) => ({
+      start: o.start,
+      end: o.end,
+      reason: 'CONFLICT',
+    })),
+  };
+}
 
 export function toSeriesResponse(row: SeriesRow): ReservationSeriesDto {
   return {

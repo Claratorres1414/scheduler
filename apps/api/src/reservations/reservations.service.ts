@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { trace } from '@opentelemetry/api';
 import { violationError } from '../common/rule-violation';
 import type { User } from '../generated/prisma/client';
@@ -10,12 +10,14 @@ import {
   ReservationDto,
   ReservationScope,
   ReservationSeriesDto,
+  ReservationSeriesPreviewDto,
 } from './reservation.dto';
 import {
   encodeDaysOfWeek,
   reservationInclude,
   seriesInclude,
   toReservationResponse,
+  toSeriesPreviewResponse,
   toSeriesResponse,
 } from './reservation.mapper';
 import { checkCancellation, checkNewReservation } from './reservation-rules';
@@ -23,6 +25,7 @@ import {
   checkNewSeries,
   expandOccurrences,
   findConflicts,
+  partitionByConflict,
   SeriesPattern,
 } from './reservation-series';
 
@@ -46,8 +49,16 @@ export class ReservationsService {
   async create(
     user: User,
     dto: CreateReservationDto,
-  ): Promise<ReservationDto | ReservationSeriesDto> {
-    if (dto.recurrence) return this.createSeries(user, dto, dto.recurrence);
+    dryRun = false,
+  ): Promise<
+    ReservationDto | ReservationSeriesDto | ReservationSeriesPreviewDto
+  > {
+    if (dto.recurrence) {
+      return this.createSeries(user, dto, dto.recurrence, dryRun);
+    }
+    if (dryRun) {
+      throw new BadRequestException('dryRun only applies to recurring series');
+    }
 
     const start = new Date(dto.start);
     const end = new Date(dto.end);
@@ -106,12 +117,19 @@ export class ReservationsService {
     return toReservationResponse(created);
   }
 
-  /** Série tudo ou nada: ou grava todas as ocorrências, ou nenhuma. */
+  /**
+   * Série tudo ou nada: ou grava todas as ocorrências, ou nenhuma.
+   * Com `dryRun`, só devolve a prévia: não grava nem registra métricas.
+   */
   private async createSeries(
     user: User,
     dto: CreateReservationDto,
     recurrence: RecurrenceDto,
-  ): Promise<ReservationSeriesDto> {
+    dryRun: boolean,
+  ): Promise<ReservationSeriesDto | ReservationSeriesPreviewDto> {
+    if (recurrence.skipConflicts && !dryRun) {
+      throw new BadRequestException('skipConflicts is not supported yet');
+    }
     const start = new Date(dto.start);
     const end = new Date(dto.end);
     trace.getActiveSpan()?.setAttribute('resource.id', dto.resourceId);
@@ -137,6 +155,28 @@ export class ReservationsService {
     const lastEnd = new Date(
       Math.max(...occurrences.map((o) => o.end.getTime())),
     );
+
+    if (dryRun) {
+      const existing = await this.prisma.reservation.findMany({
+        where: {
+          resourceId: resource.id,
+          status: 'CONFIRMED',
+          startAt: { lt: lastEnd },
+          endAt: { gt: firstStart },
+        },
+        select: { startAt: true, endAt: true, status: true },
+      });
+      const { free, conflicts } = partitionByConflict(occurrences, existing);
+      return toSeriesPreviewResponse({
+        resource,
+        user: { id: user.id, name: user.name },
+        daysOfWeek: recurrence.daysOfWeek,
+        interval: pattern.interval,
+        until: recurrence.until,
+        free,
+        conflicts,
+      });
+    }
 
     const outcome = await this.prisma.$transaction(async (tx) => {
       const existing = await tx.reservation.findMany({

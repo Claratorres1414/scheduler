@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import {
   ApiExtraModels,
@@ -14,19 +15,26 @@ import {
   ApiTags,
   getSchemaPath,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { ErrorDto } from '../common/error.dto';
 import { CurrentUser } from '../common/current-user.decorator';
 import type { User } from '../generated/prisma/client';
 import {
   CreateReservationDto,
+  CreateReservationQueryDto,
   MyReservationsQueryDto,
   ReservationDto,
   ReservationSeriesDto,
+  ReservationSeriesPreviewDto,
 } from './reservation.dto';
 import { ReservationsService } from './reservations.service';
 
 @ApiTags('reservations')
-@ApiExtraModels(ReservationDto, ReservationSeriesDto)
+@ApiExtraModels(
+  ReservationDto,
+  ReservationSeriesDto,
+  ReservationSeriesPreviewDto,
+)
 @Controller()
 export class ReservationsController {
   constructor(private readonly reservations: ReservationsService) {}
@@ -44,10 +52,16 @@ export class ReservationsController {
     },
   })
   @ApiResponse({
+    status: 200,
+    description:
+      'Com `dryRun=true`: prévia da série, sem gravar nada. `reservations` traz as datas livres (só start e end) e `skipped` as datas em conflito, com ou sem `skipConflicts`.',
+    schema: { $ref: getSchemaPath(ReservationSeriesPreviewDto) },
+  })
+  @ApiResponse({
     status: 400,
     type: ErrorDto,
     description:
-      'Invalid body, misaligned, outside business hours or longer than 4h. Série: SERIES_TOO_LONG (mais de 12 semanas ou 50 ocorrências), START_NOT_IN_PATTERN (início fora dos dias escolhidos), INVALID_RANGE (until antes do início) ou skipConflicts true',
+      'Invalid body, misaligned, outside business hours or longer than 4h. Série: SERIES_TOO_LONG (mais de 12 semanas ou 50 ocorrências), START_NOT_IN_PATTERN (início fora dos dias escolhidos), INVALID_RANGE (until antes do início) ou skipConflicts true sem dryRun. dryRun sem recurrence também responde 400.',
   })
   @ApiResponse({
     status: 404,
@@ -67,9 +81,15 @@ export class ReservationsController {
   })
   create(
     @CurrentUser() user: User,
+    @Query() query: CreateReservationQueryDto,
     @Body() dto: CreateReservationDto,
-  ): Promise<ReservationDto | ReservationSeriesDto> {
-    return this.reservations.create(user, dto);
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<
+    ReservationDto | ReservationSeriesDto | ReservationSeriesPreviewDto
+  > {
+    const dryRun = query.dryRun ?? false;
+    if (dryRun) res.status(200);
+    return this.reservations.create(user, dto, dryRun);
   }
 
   @Post('reservations/:id/cancel')

@@ -1,10 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayNotEmpty,
   ArrayUnique,
-  Equals,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsISO8601,
@@ -46,6 +46,27 @@ export class ReservationSeriesDto {
   skipped: { start: Date; end: Date; reason: 'CONFLICT' }[];
 }
 
+/** Ocorrência da prévia: só o intervalo, porque recurso e usuário já estão na série. */
+export class SeriesOccurrencePreviewDto {
+  start: Date;
+  end: Date;
+}
+
+/** Resposta de `dryRun=true`: nada foi gravado, por isso `id` é `null`. */
+export class ReservationSeriesPreviewDto {
+  @ApiProperty({ type: String, nullable: true })
+  id: null;
+  resource: ReservationResourceDto;
+  user: ReservationUserDto;
+  @ApiProperty({ enum: DayOfWeek, isArray: true })
+  daysOfWeek: DayOfWeek[];
+  interval: number;
+  /** @example "2027-03-30" */
+  until: string;
+  reservations: SeriesOccurrencePreviewDto[];
+  skipped: { start: Date; end: Date; reason: 'CONFLICT' }[];
+}
+
 export class ReservationDto {
   id: string;
   resource: ReservationResourceDto;
@@ -84,9 +105,9 @@ export class RecurrenceDto {
   @IsISO8601({ strict: true }, { message: 'until must be a valid date' })
   until: string;
 
-  /** Ainda não suportado: `true` é recusado com 400. */
+  /** `true` só é aceito junto de `dryRun=true`; na criação é recusado com 400. */
   @IsOptional()
-  @Equals(false, { message: 'skipConflicts is not supported yet' })
+  @IsBoolean()
   @ApiPropertyOptional({ default: false })
   skipConflicts?: boolean;
 }
@@ -111,6 +132,17 @@ export class CreateReservationDto {
   @Type(() => RecurrenceDto)
   @ApiPropertyOptional({ type: () => RecurrenceDto })
   recurrence?: RecurrenceDto;
+}
+
+export class CreateReservationQueryDto {
+  /** `true` só valida e mostra as datas livres e em conflito, sem gravar. Exige `recurrence`. */
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  @ApiPropertyOptional({ type: Boolean })
+  dryRun?: boolean;
 }
 
 export enum ReservationScope {
