@@ -48,6 +48,10 @@ export const VIOLATIONS = {
     message: 'start must fall on one of the selected days of the week',
   },
   SERIES_NOT_FOUND: { status: 404, message: 'Series not found' },
+  SERIES_CONFLICT: {
+    status: 409,
+    message: 'One or more occurrences overlap a confirmed reservation',
+  },
 } as const satisfies Record<string, { status: number; message: string }>;
 
 export type RuleViolation = { kind: keyof typeof VIOLATIONS };

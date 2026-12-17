@@ -8,7 +8,12 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiExtraModels,
+  ApiResponse,
+  ApiTags,
+  getSchemaPath,
+} from '@nestjs/swagger';
 import { ErrorDto } from '../common/error.dto';
 import { CurrentUser } from '../common/current-user.decorator';
 import type { User } from '../generated/prisma/client';
@@ -16,20 +21,33 @@ import {
   CreateReservationDto,
   MyReservationsQueryDto,
   ReservationDto,
+  ReservationSeriesDto,
 } from './reservation.dto';
 import { ReservationsService } from './reservations.service';
 
 @ApiTags('reservations')
+@ApiExtraModels(ReservationDto, ReservationSeriesDto)
 @Controller()
 export class ReservationsController {
   constructor(private readonly reservations: ReservationsService) {}
 
   @Post('reservations')
   @ApiResponse({
+    status: 201,
+    description:
+      'Sem `recurrence`: a reserva. Com `recurrence`: a série com suas ocorrências.',
+    schema: {
+      oneOf: [
+        { $ref: getSchemaPath(ReservationDto) },
+        { $ref: getSchemaPath(ReservationSeriesDto) },
+      ],
+    },
+  })
+  @ApiResponse({
     status: 400,
     type: ErrorDto,
     description:
-      'Invalid body, misaligned, outside business hours or longer than 4h',
+      'Invalid body, misaligned, outside business hours or longer than 4h. Série: SERIES_TOO_LONG (mais de 12 semanas ou 50 ocorrências), START_NOT_IN_PATTERN (início fora dos dias escolhidos), INVALID_RANGE (until antes do início) ou skipConflicts true',
   })
   @ApiResponse({
     status: 404,
@@ -39,7 +57,8 @@ export class ReservationsController {
   @ApiResponse({
     status: 409,
     type: ErrorDto,
-    description: 'Overlaps a confirmed reservation',
+    description:
+      'Overlaps a confirmed reservation. Série: a lista `conflicts` traz todas as ocorrências em conflito e nada é gravado',
   })
   @ApiResponse({
     status: 422,
@@ -49,7 +68,7 @@ export class ReservationsController {
   create(
     @CurrentUser() user: User,
     @Body() dto: CreateReservationDto,
-  ): Promise<ReservationDto> {
+  ): Promise<ReservationDto | ReservationSeriesDto> {
     return this.reservations.create(user, dto);
   }
 

@@ -1,6 +1,22 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsISO8601, IsUUID, Matches } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  ArrayNotEmpty,
+  ArrayUnique,
+  Equals,
+  IsArray,
+  IsEnum,
+  IsInt,
+  IsISO8601,
+  IsOptional,
+  IsUUID,
+  Matches,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { ReservationStatus, ResourceType } from '../generated/prisma/enums';
+import { DayOfWeek } from './reservation-series';
 
 const UTC_OFFSET = /(Z|[+-]\d{2}:\d{2})$/;
 
@@ -14,6 +30,20 @@ class ReservationResourceDto {
 class ReservationUserDto {
   id: string;
   name: string;
+}
+
+export class ReservationSeriesDto {
+  /** `null` no formato da prévia (`dryRun`) */
+  id: string | null;
+  resource: ReservationResourceDto;
+  user: ReservationUserDto;
+  @ApiProperty({ enum: DayOfWeek, isArray: true })
+  daysOfWeek: DayOfWeek[];
+  interval: number;
+  /** @example "2027-03-30" */
+  until: string;
+  reservations: ReservationDto[];
+  skipped: { start: Date; end: Date; reason: 'CONFLICT' }[];
 }
 
 export class ReservationDto {
@@ -30,6 +60,37 @@ export class ReservationDto {
   seriesId: string | null;
 }
 
+export class RecurrenceDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsEnum(DayOfWeek, { each: true })
+  @ApiProperty({ enum: DayOfWeek, isArray: true, example: ['TUE', 'THU'] })
+  daysOfWeek: DayOfWeek[];
+
+  /** Semanas entre ocorrências: 1 = semanal, 2 = quinzenal. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(4)
+  @ApiPropertyOptional({ minimum: 1, maximum: 4, default: 1 })
+  interval?: number;
+
+  /**
+   * Última data (inclusiva) da série, no dia local de America/Sao_Paulo
+   * @example "2027-03-30"
+   */
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'until must be YYYY-MM-DD' })
+  @IsISO8601({ strict: true }, { message: 'until must be a valid date' })
+  until: string;
+
+  /** Ainda não suportado: `true` é recusado com 400. */
+  @IsOptional()
+  @Equals(false, { message: 'skipConflicts is not supported yet' })
+  @ApiPropertyOptional({ default: false })
+  skipConflicts?: boolean;
+}
+
 export class CreateReservationDto {
   @IsUUID()
   resourceId: string;
@@ -43,6 +104,13 @@ export class CreateReservationDto {
   @IsISO8601({ strict: true })
   @Matches(UTC_OFFSET, { message: 'end must include a UTC offset' })
   end: string;
+
+  /** Presente só para criar uma série semanal */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => RecurrenceDto)
+  @ApiPropertyOptional({ type: () => RecurrenceDto })
+  recurrence?: RecurrenceDto;
 }
 
 export enum ReservationScope {

@@ -6,6 +6,7 @@ import {
   checkNewSeries,
   DayOfWeek,
   expandOccurrences,
+  findConflicts,
   SeriesPattern,
 } from './reservation-series';
 
@@ -197,5 +198,40 @@ describe('checkNewSeries', () => {
       NOW,
     );
     expect(violation).toEqual({ kind: 'MISALIGNED' });
+  });
+});
+
+describe('findConflicts', () => {
+  const occurrence = (startHour: number, endHour: number) => ({
+    start: toBusinessInstant('2027-01-05', `${pad(startHour)}:00`),
+    end: toBusinessInstant('2027-01-05', `${pad(endHour)}:00`),
+  });
+  const reservation = (
+    startHour: number,
+    endHour: number,
+    status: 'CONFIRMED' | 'CANCELLED' = 'CONFIRMED',
+  ) => ({
+    startAt: toBusinessInstant('2027-01-05', `${pad(startHour)}:00`),
+    endAt: toBusinessInstant('2027-01-05', `${pad(endHour)}:00`),
+    status,
+  });
+
+  it('conta a ocorrência com sobreposição parcial', () => {
+    const slot = occurrence(14, 16);
+    const conflicts = findConflicts([slot], [reservation(15, 17)]);
+    expect(conflicts).toEqual([slot]);
+  });
+
+  it('não conta reserva que só encosta na ocorrência', () => {
+    const slot = occurrence(14, 15);
+    expect(findConflicts([slot], [reservation(13, 14)])).toEqual([]);
+    expect(findConflicts([slot], [reservation(15, 16)])).toEqual([]);
+  });
+
+  it('ignora reserva CANCELLED', () => {
+    const slot = occurrence(14, 15);
+    expect(findConflicts([slot], [reservation(14, 15, 'CANCELLED')])).toEqual(
+      [],
+    );
   });
 });

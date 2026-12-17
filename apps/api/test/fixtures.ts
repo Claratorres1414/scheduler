@@ -17,6 +17,7 @@ export async function disconnectDb(): Promise<void> {
 /** Apaga tudo que os testes criam. Ao acrescentar tabelas, inclua-as aqui antes de User e Resource. */
 export async function resetDatabase(): Promise<void> {
   await db.reservation.deleteMany();
+  await db.reservationSeries.deleteMany();
   await db.user.deleteMany();
   await db.resource.deleteMany();
 }
