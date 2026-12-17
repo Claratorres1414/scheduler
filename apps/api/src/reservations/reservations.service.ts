@@ -23,6 +23,7 @@ import {
   checkNewSeries,
   expandOccurrences,
   partitionByConflict,
+  selectCancellable,
   SeriesPattern,
 } from './reservation-series';
 
@@ -236,6 +237,55 @@ export class ReservationsService {
       orderBy,
     });
     return rows.map(toReservationResponse);
+  }
+
+  /** Cancela as ocorrências canceláveis da série (todas, ou desde `from`), numa transação. */
+  async cancelSeries(
+    user: User,
+    seriesId: string,
+    from?: string,
+  ): Promise<ReservationSeriesDto> {
+    trace.getActiveSpan()?.setAttribute('series.id', seriesId);
+    const now = new Date();
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      const series = await tx.reservationSeries.findUnique({
+        where: { id: seriesId },
+        include: seriesInclude,
+      });
+      if (!series) throw violationError({ kind: 'SERIES_NOT_FOUND' });
+      if (series.userId !== user.id)
+        throw violationError({ kind: 'NOT_OWNER' });
+
+      const cancellable = selectCancellable(series.reservations, now, from);
+      if (cancellable.length === 0) return { series, cancelled: 0 };
+
+      await tx.reservation.updateMany({
+        where: { id: { in: cancellable.map((r) => r.id) } },
+        data: { status: 'CANCELLED', cancelledAt: now },
+      });
+      const updated = await tx.reservationSeries.findUniqueOrThrow({
+        where: { id: seriesId },
+        include: seriesInclude,
+      });
+      return { series: updated, cancelled: cancellable.length };
+    });
+
+    const { series, cancelled } = outcome;
+    if (cancelled > 0) {
+      reservationMetrics.cancelled.add(cancelled, {
+        'resource.type': series.resource.type,
+      });
+    }
+    this.logger.log(
+      {
+        'series.id': series.id,
+        'resource.id': series.resource.id,
+        'user.id': user.id,
+        cancelled,
+      },
+      'Reservation series cancelled',
+    );
+    return toSeriesResponse(series);
   }
 
   async cancel(user: User, id: string): Promise<ReservationDto> {

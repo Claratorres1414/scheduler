@@ -18,6 +18,7 @@ import { ErrorDto } from '../common/error.dto';
 import { CurrentUser } from '../common/current-user.decorator';
 import type { User } from '../generated/prisma/client';
 import {
+  CancelSeriesQueryDto,
   CreateReservationDto,
   MyReservationsQueryDto,
   ReservationDto,
@@ -90,6 +91,33 @@ export class ReservationsController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<ReservationDto> {
     return this.reservations.cancel(user, id);
+  }
+
+  @Post('reservations/series/:id/cancel')
+  @HttpCode(200)
+  @ApiResponse({
+    status: 200,
+    type: ReservationSeriesDto,
+    description:
+      'Série com todas as ocorrências. Canceladas agora: as CONFIRMED que ainda não começaram (com `from`, só as que começam em `from` ou depois). Se nenhuma for cancelável, a série volta inalterada.',
+  })
+  @ApiResponse({
+    status: 400,
+    type: ErrorDto,
+    description: 'Invalid id or from (not YYYY-MM-DD)',
+  })
+  @ApiResponse({ status: 403, type: ErrorDto, description: 'Not the owner' })
+  @ApiResponse({
+    status: 404,
+    type: ErrorDto,
+    description: 'Series not found',
+  })
+  cancelSeries(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: CancelSeriesQueryDto,
+  ): Promise<ReservationSeriesDto> {
+    return this.reservations.cancelSeries(user, id, query.from);
   }
 
   @Get('me/reservations')

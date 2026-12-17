@@ -1,5 +1,6 @@
 import { TZDate } from '@date-fns/tz';
 import {
+  businessDayRange,
   BUSINESS_TZ,
   checkNewReservation,
   RuleViolation,
@@ -195,4 +196,28 @@ export function partitionByConflict(
   const conflicts = findConflicts(occurrences, existing);
   const free = occurrences.filter((o) => !conflicts.includes(o));
   return { free, conflicts };
+}
+
+export interface SeriesOccurrence {
+  startAt: Date;
+  status: 'CONFIRMED' | 'CANCELLED';
+}
+
+/**
+ * Ocorrências que o cancelamento de série pode tocar: CONFIRMED e ainda não
+ * iniciadas. Com `from` (`YYYY-MM-DD`, dia local de SP), só as que começam nesse
+ * dia ou depois.
+ */
+export function selectCancellable<T extends SeriesOccurrence>(
+  occurrences: T[],
+  now: Date,
+  from?: string,
+): T[] {
+  const fromInstant = from ? businessDayRange(from).from : null;
+  return occurrences.filter(
+    (o) =>
+      o.status === 'CONFIRMED' &&
+      o.startAt > now &&
+      (fromInstant === null || o.startAt >= fromInstant),
+  );
 }

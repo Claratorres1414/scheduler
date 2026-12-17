@@ -636,4 +636,246 @@ describe('reservas recorrentes (série semanal)', () => {
       });
     });
   });
+
+  describe('POST /api/reservations/series/:id/cancel', () => {
+    type SeriesResponse = {
+      id: string;
+      reservations: {
+        id: string;
+        start: string;
+        status: string;
+        cancelledAt: string | null;
+      }[];
+      skipped: unknown[];
+    };
+
+    /** Cria a série terça e quinta de 6 ocorrências e devolve a resposta. */
+    async function createSeries(
+      userId: string,
+      resourceId: string,
+      startDate = nextOn('TUE'),
+    ): Promise<SeriesResponse> {
+      const res = await request(app.getHttpServer())
+        .post('/api/reservations')
+        .set('X-User-Id', userId)
+        .send(tueThuBody(resourceId, startDate))
+        .expect(201);
+      return res.body;
+    }
+
+    const cancelSeries = (userId: string, seriesId: string, query = '') =>
+      request(app.getHttpServer())
+        .post(`/api/reservations/series/${seriesId}/cancel${query}`)
+        .set('X-User-Id', userId);
+
+    it('com from cancela só as ocorrências a partir da data e responde 200 com as 6', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      const startDate = nextOn('TUE');
+      const series = await createSeries(user.id, room.id, startDate);
+      const from = addDays(startDate, 7);
+
+      const res = await cancelSeries(
+        user.id,
+        series.id,
+        `?from=${from}`,
+      ).expect(200);
+
+      expect(res.body.id).toBe(series.id);
+      expect(res.body.skipped).toEqual([]);
+      expect(res.body.reservations).toHaveLength(6);
+      const statuses = res.body.reservations.map(
+        (r: { start: string; status: string; cancelledAt: string | null }) => ({
+          start: r.start,
+          status: r.status,
+          cancelled: r.cancelledAt !== null,
+        }),
+      );
+      expect(statuses).toEqual([
+        { start: at(startDate, 14), status: 'CONFIRMED', cancelled: false },
+        {
+          start: at(addDays(startDate, 2), 14),
+          status: 'CONFIRMED',
+          cancelled: false,
+        },
+        {
+          start: at(addDays(startDate, 7), 14),
+          status: 'CANCELLED',
+          cancelled: true,
+        },
+        {
+          start: at(addDays(startDate, 9), 14),
+          status: 'CANCELLED',
+          cancelled: true,
+        },
+        {
+          start: at(addDays(startDate, 14), 14),
+          status: 'CANCELLED',
+          cancelled: true,
+        },
+        {
+          start: at(addDays(startDate, 16), 14),
+          status: 'CANCELLED',
+          cancelled: true,
+        },
+      ]);
+    });
+
+    it('sem from cancela todas as futuras e a resposta traz as 6 em ordem', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      const series = await createSeries(user.id, room.id);
+
+      const res = await cancelSeries(user.id, series.id).expect(200);
+
+      expect(res.body.reservations).toHaveLength(6);
+      const occurrences: SeriesResponse['reservations'] = res.body.reservations;
+      expect(occurrences.map((r) => r.start)).toEqual(
+        series.reservations.map((r) => r.start),
+      );
+      expect(occurrences.every((r) => r.status === 'CANCELLED')).toBe(true);
+      expect(occurrences.every((r) => r.cancelledAt !== null)).toBe(true);
+      expect(
+        await db.reservation.count({ where: { status: 'CANCELLED' } }),
+      ).toBe(6);
+    });
+
+    it('ocorrência que já começou não muda', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      const series = await createSeries(user.id, room.id);
+      const started = series.reservations[0];
+      const yesterday = dateFromToday(-1);
+      await db.reservation.update({
+        where: { id: started.id },
+        data: {
+          startAt: new Date(at(yesterday, 14)),
+          endAt: new Date(at(yesterday, 15)),
+        },
+      });
+
+      const res = await cancelSeries(user.id, series.id).expect(200);
+
+      const first = res.body.reservations.find(
+        (r: { id: string }) => r.id === started.id,
+      );
+      expect(first.status).toBe('CONFIRMED');
+      expect(first.cancelledAt).toBeNull();
+      expect(
+        res.body.reservations.filter(
+          (r: { status: string }) => r.status === 'CANCELLED',
+        ),
+      ).toHaveLength(5);
+    });
+
+    it('ocorrência já cancelada mantém o cancelledAt original', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      const series = await createSeries(user.id, room.id);
+      const single = series.reservations[1];
+      const earlier = await request(app.getHttpServer())
+        .post(`/api/reservations/${single.id}/cancel`)
+        .set('X-User-Id', user.id)
+        .expect(200);
+
+      const res = await cancelSeries(user.id, series.id).expect(200);
+
+      const again = res.body.reservations.find(
+        (r: { id: string }) => r.id === single.id,
+      );
+      expect(again.cancelledAt).toBe(earlier.body.cancelledAt);
+    });
+
+    it('repetir a chamada responde 200 com a série inalterada e não soma métricas', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      const series = await createSeries(user.id, room.id);
+      const first = await cancelSeries(user.id, series.id).expect(200);
+      const cancelledSpy = vi.spyOn(reservationMetrics.cancelled, 'add');
+
+      const second = await cancelSeries(user.id, series.id).expect(200);
+
+      expect(second.body.reservations).toEqual(first.body.reservations);
+      expect(totalAdded(cancelledSpy)).toBe(0);
+    });
+
+    it('outro usuário recebe 403 e nada muda', async () => {
+      const owner = await createUser();
+      const other = await createUser();
+      const room = await createResource('ROOM');
+      const series = await createSeries(owner.id, room.id);
+
+      const res = await cancelSeries(other.id, series.id).expect(403);
+
+      expect(res.body.message).toBe(
+        'Only the owner can cancel this reservation',
+      );
+      expect(
+        await db.reservation.count({ where: { status: 'CANCELLED' } }),
+      ).toBe(0);
+    });
+
+    it('UUID inexistente responde 404 Series not found', async () => {
+      const user = await createUser();
+
+      const res = await cancelSeries(
+        user.id,
+        '00000000-0000-4000-8000-000000000000',
+      ).expect(404);
+
+      expect(res.body.message).toBe('Series not found');
+    });
+
+    it('id que não é UUID responde 400', async () => {
+      const user = await createUser();
+
+      await cancelSeries(user.id, 'nao-e-uuid').expect(400);
+    });
+
+    it('from em formato brasileiro responde 400 e nada muda', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      const series = await createSeries(user.id, room.id);
+
+      await cancelSeries(user.id, series.id, '?from=09/02/2027').expect(400);
+
+      expect(
+        await db.reservation.count({ where: { status: 'CANCELLED' } }),
+      ).toBe(0);
+    });
+
+    it('POST /api/reservations/<ocorrência>/cancel cancela só ela', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      const series = await createSeries(user.id, room.id);
+      const single = series.reservations[2];
+
+      await request(app.getHttpServer())
+        .post(`/api/reservations/${single.id}/cancel`)
+        .set('X-User-Id', user.id)
+        .expect(200);
+
+      const cancelled = await db.reservation.findMany({
+        where: { status: 'CANCELLED' },
+      });
+      expect(cancelled.map((r) => r.id)).toEqual([single.id]);
+    });
+
+    it('cancelled soma o número de ocorrências canceladas (com from)', async () => {
+      const user = await createUser();
+      const room = await createResource('ROOM');
+      const startDate = nextOn('TUE');
+      const series = await createSeries(user.id, room.id, startDate);
+      const cancelledSpy = vi.spyOn(reservationMetrics.cancelled, 'add');
+
+      await cancelSeries(
+        user.id,
+        series.id,
+        `?from=${addDays(startDate, 7)}`,
+      ).expect(200);
+
+      expect(totalAdded(cancelledSpy)).toBe(4);
+      expect(cancelledSpy).toHaveBeenCalledWith(4, ROOM_METRIC);
+    });
+  });
 });

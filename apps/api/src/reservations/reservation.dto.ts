@@ -126,6 +126,18 @@ export enum ReservationScope {
   Past = 'past',
 }
 
+export class CancelSeriesQueryDto {
+  /**
+   * Cancela só as ocorrências que começam nesse dia (America/Sao_Paulo) ou depois.
+   * @example "2027-02-09"
+   */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'from must be YYYY-MM-DD' })
+  @IsISO8601({ strict: true }, { message: 'from must be a valid date' })
+  @ApiPropertyOptional({ example: '2027-02-09' })
+  from?: string;
+}
+
 export class MyReservationsQueryDto {
   @IsEnum(ReservationScope)
   scope: ReservationScope;

@@ -9,6 +9,7 @@ import {
   findConflicts,
   partitionByConflict,
   SeriesPattern,
+  selectCancellable,
 } from './reservation-series';
 
 const NOW = toBusinessInstant('2026-12-01', '00:00');
@@ -277,5 +278,63 @@ describe('partitionByConflict', () => {
       free: [],
       conflicts: slots,
     });
+  });
+});
+
+describe('selectCancellable', () => {
+  const NOW_CANCEL = toBusinessInstant('2027-02-03', '12:00');
+
+  const occurrence = (
+    id: string,
+    date: string,
+    time: string,
+    status: 'CONFIRMED' | 'CANCELLED' = 'CONFIRMED',
+  ) => ({
+    id,
+    startAt: toBusinessInstant(date, time),
+    status,
+  });
+
+  it('sem from pega só as futuras CONFIRMED', () => {
+    const occurrences = [
+      occurrence('passada', '2027-02-02', '14:00'),
+      occurrence('futura', '2027-02-04', '14:00'),
+      occurrence('futura-cancelada', '2027-02-09', '14:00', 'CANCELLED'),
+      occurrence('outra-futura', '2027-02-16', '14:00'),
+    ];
+
+    const selected = selectCancellable(occurrences, NOW_CANCEL);
+    expect(selected.map((o) => o.id)).toEqual(['futura', 'outra-futura']);
+  });
+
+  it('com from respeita o dia local de São Paulo: 08:00 do dia entra, 19:00 do dia anterior não', () => {
+    const occurrences = [
+      occurrence('dia-anterior-19h', '2027-02-08', '19:00'),
+      occurrence('dia-from-08h', '2027-02-09', '08:00'),
+      occurrence('dia-from-14h', '2027-02-09', '14:00'),
+    ];
+
+    const selected = selectCancellable(occurrences, NOW_CANCEL, '2027-02-09');
+    expect(selected.map((o) => o.id)).toEqual(['dia-from-08h', 'dia-from-14h']);
+  });
+
+  it('já iniciada fica de fora, mesmo que esteja CONFIRMED e no dia de from', () => {
+    const occurrences = [
+      occurrence('ja-iniciada', '2027-02-03', '11:00'),
+      occurrence('ainda-nao', '2027-02-03', '14:00'),
+    ];
+
+    expect(
+      selectCancellable(occurrences, NOW_CANCEL, '2027-02-03').map((o) => o.id),
+    ).toEqual(['ainda-nao']);
+  });
+
+  it('já cancelada fica de fora e a lista vazia devolve vazio', () => {
+    const occurrences = [
+      occurrence('cancelada', '2027-02-09', '14:00', 'CANCELLED'),
+    ];
+
+    expect(selectCancellable(occurrences, NOW_CANCEL)).toEqual([]);
+    expect(selectCancellable([], NOW_CANCEL, '2027-02-09')).toEqual([]);
   });
 });
