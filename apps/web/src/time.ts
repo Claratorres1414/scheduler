@@ -1,5 +1,6 @@
 import { TZDate, tz } from '@date-fns/tz';
 import { format } from 'date-fns';
+import type { DayOfWeek } from './api/types';
 
 export const BUSINESS_TZ = 'America/Sao_Paulo';
 
@@ -30,4 +31,31 @@ export function atBusinessTime(
       BUSINESS_TZ,
     ).getTime(),
   );
+}
+
+/** Data local de São Paulo do instante, no formato `YYYY-MM-DD`. */
+export const businessDateOf = (instant: Date) =>
+  format(instant, 'yyyy-MM-dd', inBusinessTz);
+
+const DAYS_OF_WEEK: DayOfWeek[] = [
+  'MON',
+  'TUE',
+  'WED',
+  'THU',
+  'FRI',
+  'SAT',
+  'SUN',
+];
+
+/** Dia da semana em São Paulo (`i` do date-fns é ISO: 1 = segunda). */
+export function businessDayOfWeek(instant: Date): DayOfWeek {
+  return DAYS_OF_WEEK[Number(format(instant, 'i', inBusinessTz)) - 1];
+}
+
+/** Soma dias a uma data `YYYY-MM-DD` sem depender do fuso do navegador. */
+export function addDaysToDate(date: string, days: number): string {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days))
+    .toISOString()
+    .slice(0, 10);
 }

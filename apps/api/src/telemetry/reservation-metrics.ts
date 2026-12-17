@@ -12,4 +12,7 @@ export const reservationMetrics = {
   cancelled: meter.createCounter('reservations.cancelled', {
     description: 'Reservations cancelled',
   }),
+  seriesCreated: meter.createCounter('reservations.series_created', {
+    description: 'Recurring reservation series created',
+  }),
 };

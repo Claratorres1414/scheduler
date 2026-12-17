@@ -1,0 +1,174 @@
+# Métricas de reservas (exportador console do OpenTelemetry, `pnpm dev` com OTEL_METRICS_EXPORTER=console)
+# Os valores são cumulativos desde o start da API. O exportador imprimiu a cada ~60 s nesta máquina
+# (OTEL_METRIC_EXPORT_INTERVAL=5000 não foi respeitado). Cada bloco abaixo é a última exportação antes ou depois da ação.
+# Atributo resource.type quando presente.
+
+## Linha de base (exportação 1797531766, antes do POST da série 1)
+(sem nenhum contador reservations.* exportado ainda: valores = 0)
+
+## Depois do POST da série 1 (exportação 1797531826, após POST 201)
+reservations.created[resource.type=ROOM] = 6
+reservations.series_created[resource.type=ROOM] = 1
+
+## Depois do cenario 2 (serie quinzenal Caatinga, 201) (hora 18:25:47)
+export_endTime=1797531946 exports_seen=4
+  reservations.created[resource.type=ROOM] = 9
+  reservations.series_created[resource.type=ROOM] = 2
+
+## Depois do cenario 3 (409 serie repetida + 409 avulsa) (hora 18:26:49)
+export_endTime=1797532006 exports_seen=5
+  reservations.conflicts[resource.type=ROOM] = 7
+  reservations.created[resource.type=ROOM] = 9
+  reservations.series_created[resource.type=ROOM] = 2
+
+## Depois da avulsa Cerrado 2027-09-16 (201) (hora 18:27:47)
+export_endTime=1797532066 exports_seen=6
+  reservations.conflicts[resource.type=ROOM] = 7
+  reservations.created[resource.type=ROOM] = 10
+  reservations.series_created[resource.type=ROOM] = 2
+
+## Depois do 4.1 (409 com 1 conflito) (hora 18:28:48)
+export_endTime=1797532126 exports_seen=7
+  reservations.conflicts[resource.type=ROOM] = 8
+  reservations.created[resource.type=ROOM] = 10
+  reservations.series_created[resource.type=ROOM] = 2
+
+## Depois do 4.2 (201, 3 gravadas, 1 pulada) (hora 18:29:48)
+export_endTime=1797532186 exports_seen=8
+  reservations.conflicts[resource.type=ROOM] = 9
+  reservations.created[resource.type=ROOM] = 13
+  reservations.series_created[resource.type=ROOM] = 3
+
+## Depois do 4.3 (409 todas em conflito) (hora 18:30:47)
+export_endTime=1797532246 exports_seen=9
+  reservations.conflicts[resource.type=ROOM] = 15
+  reservations.created[resource.type=ROOM] = 13
+  reservations.series_created[resource.type=ROOM] = 3
+
+## Depois dos dryRuns 5a/5b/5c (nao deve mudar nada) (hora 18:31:48)
+export_endTime=1797532306 exports_seen=10
+  reservations.conflicts[resource.type=ROOM] = 15
+  reservations.created[resource.type=ROOM] = 13
+  reservations.series_created[resource.type=ROOM] = 3
+
+## Depois do bloco 6 (erros e limites; nada deve mudar) (hora 18:32:47)
+export_endTime=1797532366 exports_seen=11
+  reservations.conflicts[resource.type=ROOM] = 15
+  reservations.created[resource.type=ROOM] = 13
+  reservations.series_created[resource.type=ROOM] = 3
+
+## Depois do 7c (from=2027-09-14 cancela 4) (hora 18:33:47)
+export_endTime=1797532426 exports_seen=12
+  reservations.cancelled[resource.type=ROOM] = 4
+  reservations.conflicts[resource.type=ROOM] = 15
+  reservations.created[resource.type=ROOM] = 13
+  reservations.series_created[resource.type=ROOM] = 3
+
+## Depois do 7d (repeticao de from; nada muda) (hora 18:34:48)
+export_endTime=1797532486 exports_seen=13
+  reservations.cancelled[resource.type=ROOM] = 4
+  reservations.conflicts[resource.type=ROOM] = 15
+  reservations.created[resource.type=ROOM] = 13
+  reservations.series_created[resource.type=ROOM] = 3
+
+## Depois do 7e (serie inteira cancela as 2 restantes) (hora 18:35:47)
+export_endTime=1797532546 exports_seen=14
+  reservations.cancelled[resource.type=ROOM] = 6
+  reservations.conflicts[resource.type=ROOM] = 15
+  reservations.created[resource.type=ROOM] = 13
+  reservations.series_created[resource.type=ROOM] = 3
+
+## Depois do 7f (repeticao; nada muda) (hora 18:36:49)
+export_endTime=1797532606 exports_seen=15
+  reservations.cancelled[resource.type=ROOM] = 6
+  reservations.conflicts[resource.type=ROOM] = 15
+  reservations.created[resource.type=ROOM] = 13
+  reservations.series_created[resource.type=ROOM] = 3
+
+## Depois da serie de EQUIPMENT (201, 4 ocorrencias) (hora 18:37:48)
+export_endTime=1797532666 exports_seen=16
+  reservations.cancelled[resource.type=ROOM] = 6
+  reservations.conflicts[resource.type=ROOM] = 15
+  reservations.created[resource.type=EQUIPMENT] = 4
+  reservations.created[resource.type=ROOM] = 13
+  reservations.series_created[resource.type=EQUIPMENT] = 1
+  reservations.series_created[resource.type=ROOM] = 3
+
+## Depois do cancelamento avulso de uma ocorrencia de serie (hora 18:38:47)
+export_endTime=1797532726 exports_seen=17
+  reservations.cancelled[resource.type=ROOM] = 7
+  reservations.conflicts[resource.type=ROOM] = 15
+  reservations.created[resource.type=EQUIPMENT] = 4
+  reservations.created[resource.type=ROOM] = 13
+  reservations.series_created[resource.type=EQUIPMENT] = 1
+  reservations.series_created[resource.type=ROOM] = 3
+
+## Antes da série pela tela (UI-A) = exportação 1797532726 (após o cancelamento avulso do 7h)
+reservations.cancelled[ROOM] = 7; reservations.conflicts[ROOM] = 15; reservations.created[ROOM] = 13; reservations.created[EQUIPMENT] = 4
+reservations.series_created[ROOM] = 3; reservations.series_created[EQUIPMENT] = 1
+
+## Depois da série pela tela UI-A (6 criadas): ver bloco seguinte, gerado pelo coletor
+
+## Depois da UI-A (6 criadas pela tela) e da avulsa de 01/12 (created +7 no total esperado) (hora 18:40:47)
+export_endTime=1797532846 exports_seen=19
+  reservations.cancelled[resource.type=ROOM] = 7
+  reservations.conflicts[resource.type=ROOM] = 15
+  reservations.created[resource.type=EQUIPMENT] = 4
+  reservations.created[resource.type=ROOM] = 20
+  reservations.series_created[resource.type=EQUIPMENT] = 1
+  reservations.series_created[resource.type=ROOM] = 4
+
+## Depois da UI-B (3 criadas pela tela + 01/12 pulada: esperado created +3, series +1, conflicts +1) (hora 18:41:49)
+export_endTime=1797532906 exports_seen=20
+  reservations.cancelled[resource.type=ROOM] = 7
+  reservations.conflicts[resource.type=ROOM] = 16
+  reservations.created[resource.type=EQUIPMENT] = 4
+  reservations.created[resource.type=ROOM] = 23
+  reservations.series_created[resource.type=EQUIPMENT] = 1
+  reservations.series_created[resource.type=ROOM] = 5
+
+## Depois da UI-C (corrida: avulsa do Bruno 20/12 + 409 ao confirmar) (hora 18:42:49)
+export_endTime=1797532966 exports_seen=21
+  reservations.cancelled[resource.type=ROOM] = 7
+  reservations.conflicts[resource.type=ROOM] = 17
+  reservations.created[resource.type=EQUIPMENT] = 4
+  reservations.created[resource.type=ROOM] = 24
+  reservations.series_created[resource.type=EQUIPMENT] = 1
+  reservations.series_created[resource.type=ROOM] = 5
+
+## Antes dos cancelamentos pela tela (estado apos UI-C; ultima exportacao) (hora 18:43:48)
+export_endTime=1797533026 exports_seen=22
+  reservations.cancelled[resource.type=ROOM] = 7
+  reservations.conflicts[resource.type=ROOM] = 17
+  reservations.created[resource.type=EQUIPMENT] = 4
+  reservations.created[resource.type=ROOM] = 24
+  reservations.series_created[resource.type=EQUIPMENT] = 1
+  reservations.series_created[resource.type=ROOM] = 5
+
+## Depois do 'Cancelar esta' pela tela (10/11/2027 da serie UI-A; esperado cancelled +1) (hora 18:44:49)
+export_endTime=1797533086 exports_seen=23
+  reservations.cancelled[resource.type=ROOM] = 8
+  reservations.conflicts[resource.type=ROOM] = 17
+  reservations.created[resource.type=EQUIPMENT] = 4
+  reservations.created[resource.type=ROOM] = 24
+  reservations.series_created[resource.type=EQUIPMENT] = 1
+  reservations.series_created[resource.type=ROOM] = 5
+
+## Depois de 'Esta e as proximas' pela tela (07/12 em diante; esperado cancelled +2) (hora 18:45:48)
+export_endTime=1797533146 exports_seen=24
+  reservations.cancelled[resource.type=ROOM] = 10
+  reservations.conflicts[resource.type=ROOM] = 17
+  reservations.created[resource.type=EQUIPMENT] = 4
+  reservations.created[resource.type=ROOM] = 24
+  reservations.series_created[resource.type=EQUIPMENT] = 1
+  reservations.series_created[resource.type=ROOM] = 5
+
+## Depois de 'Serie inteira' pela tela (serie UI-A restante; esperado cancelled +5) (hora 18:46:47)
+export_endTime=1797533206 exports_seen=25
+  reservations.cancelled[resource.type=ROOM] = 15
+  reservations.conflicts[resource.type=ROOM] = 17
+  reservations.created[resource.type=EQUIPMENT] = 4
+  reservations.created[resource.type=ROOM] = 24
+  reservations.series_created[resource.type=EQUIPMENT] = 1
+  reservations.series_created[resource.type=ROOM] = 5
+
