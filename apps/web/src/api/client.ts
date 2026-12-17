@@ -1,10 +1,14 @@
 import { getCurrentUserId } from './currentUser';
 import {
   ApiError,
+  type Recurrence,
   type Reservation,
   type ReservationScope,
+  type ReservationSeries,
+  type ReservationSeriesPreview,
   type Resource,
   type ResourceType,
+  type SeriesOccurrence,
   type User,
 } from './types';
 
@@ -16,6 +20,25 @@ type ReservationJson = Omit<
   end: string;
   createdAt: string;
   cancelledAt: string | null;
+};
+
+type OccurrenceJson = { start: string; end: string };
+type SkippedJson = OccurrenceJson & { reason: 'CONFLICT' };
+
+type ReservationSeriesJson = Omit<
+  ReservationSeries,
+  'reservations' | 'skipped'
+> & {
+  reservations: ReservationJson[];
+  skipped: SkippedJson[];
+};
+
+type ReservationSeriesPreviewJson = Omit<
+  ReservationSeriesPreview,
+  'reservations' | 'skipped'
+> & {
+  reservations: OccurrenceJson[];
+  skipped: SkippedJson[];
 };
 
 async function request<T>(
@@ -50,6 +73,9 @@ function toApiError(response: Response, json: unknown): ApiError {
     typeof body.error === 'string' ? body.error : response.statusText,
     typeof message === 'string' ? message : `Erro ${response.status}`,
     typeof body.traceId === 'string' ? body.traceId : null,
+    Array.isArray(body.conflicts)
+      ? (body.conflicts as OccurrenceJson[]).map(toOccurrence)
+      : undefined,
   );
 }
 
@@ -60,6 +86,32 @@ function toReservation(json: ReservationJson): Reservation {
     end: new Date(json.end),
     createdAt: new Date(json.createdAt),
     cancelledAt: json.cancelledAt === null ? null : new Date(json.cancelledAt),
+  };
+}
+
+function toOccurrence(json: OccurrenceJson): SeriesOccurrence {
+  return { start: new Date(json.start), end: new Date(json.end) };
+}
+
+function toSkipped(json: SkippedJson) {
+  return { ...toOccurrence(json), reason: json.reason };
+}
+
+function toReservationSeries(json: ReservationSeriesJson): ReservationSeries {
+  return {
+    ...json,
+    reservations: json.reservations.map(toReservation),
+    skipped: json.skipped.map(toSkipped),
+  };
+}
+
+function toReservationSeriesPreview(
+  json: ReservationSeriesPreviewJson,
+): ReservationSeriesPreview {
+  return {
+    ...json,
+    reservations: json.reservations.map(toOccurrence),
+    skipped: json.skipped.map(toSkipped),
   };
 }
 
@@ -102,18 +154,44 @@ export function getAvailableRooms(search: RoomSearch) {
   return request<Resource[]>('GET', `/rooms/available?${params}`);
 }
 
-export async function createReservation(input: {
+export interface ReservationInput {
   resourceId: string;
   start: Date;
   end: Date;
-}) {
-  return toReservation(
-    await request<ReservationJson>('POST', '/reservations', {
-      resourceId: input.resourceId,
-      start: input.start.toISOString(),
-      end: input.end.toISOString(),
-    }),
-  );
+}
+
+export interface SeriesInput extends ReservationInput {
+  recurrence: Recurrence;
+}
+
+/** Prévia da série: nada é gravado. */
+export function createReservation(
+  input: SeriesInput & { dryRun: true },
+): Promise<ReservationSeriesPreview>;
+/** Série criada com as ocorrências gravadas. */
+export function createReservation(
+  input: SeriesInput,
+): Promise<ReservationSeries>;
+/** Reserva avulsa, como sempre foi. */
+export function createReservation(
+  input: ReservationInput,
+): Promise<Reservation>;
+export async function createReservation(
+  input: ReservationInput & { recurrence?: Recurrence; dryRun?: boolean },
+): Promise<Reservation | ReservationSeries | ReservationSeriesPreview> {
+  const body = {
+    resourceId: input.resourceId,
+    start: input.start.toISOString(),
+    end: input.end.toISOString(),
+    ...(input.recurrence ? { recurrence: input.recurrence } : {}),
+  };
+  const path = `/reservations${input.dryRun ? '?dryRun=true' : ''}`;
+  const json = await request<unknown>('POST', path, body);
+  if (!input.recurrence) return toReservation(json as ReservationJson);
+  if (input.dryRun) {
+    return toReservationSeriesPreview(json as ReservationSeriesPreviewJson);
+  }
+  return toReservationSeries(json as ReservationSeriesJson);
 }
 
 export async function getMyReservations(scope: ReservationScope) {
