@@ -102,7 +102,10 @@ function Schedule({ resourceId, date }: { resourceId: string; date: string }) {
   const queryClient = useQueryClient();
   const reservations = useQuery(resourceReservationsQuery(resourceId, date));
   const [selectedStart, setSelectedStart] = useState<number | null>(null);
-  const [seriesCreated, setSeriesCreated] = useState<number | null>(null);
+  const [seriesCreated, setSeriesCreated] = useState<{
+    count: number;
+    skipped: SeriesOccurrence[];
+  } | null>(null);
   const now = useNow();
   const book = useMutation({
     mutationFn: createReservation,
@@ -133,8 +136,8 @@ function Schedule({ resourceId, date }: { resourceId: string; date: string }) {
     );
   }
 
-  function onSeriesCreated(count: number) {
-    setSeriesCreated(count);
+  function onSeriesCreated(count: number, skipped: SeriesOccurrence[]) {
+    setSeriesCreated({ count, skipped });
     setSelectedStart(null);
   }
 
@@ -143,13 +146,25 @@ function Schedule({ resourceId, date }: { resourceId: string; date: string }) {
       <div className={styles.feedback}>
         {book.isSuccess && <Message tone="success">Reserva confirmada</Message>}
         {seriesCreated !== null && (
-          <Message tone="success">
-            {seriesCreated === 1
-              ? '1 reserva criada'
-              : `${seriesCreated} reservas criadas`}
-            {' · '}
-            <Link to="/minhas-reservas">Ver em Minhas reservas</Link>
-          </Message>
+          <>
+            <Message tone="success">
+              {seriesCreated.count === 1
+                ? '1 reserva criada'
+                : `${seriesCreated.count} reservas criadas`}
+              {' · '}
+              <Link to="/minhas-reservas">Ver em Minhas reservas</Link>
+            </Message>
+            {seriesCreated.skipped.length > 0 && (
+              <div className={styles.unsaved}>
+                <p>Não salvas por conflito:</p>
+                <ul aria-label="Datas não salvas">
+                  {seriesCreated.skipped.map((item) => (
+                    <li key={item.start.getTime()}>{occurrenceLabel(item)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
         )}
         {book.error && (
           <ErrorMessage error={book.error}>
@@ -213,7 +228,7 @@ function BookingForm({
   options: Date[];
   pending: boolean;
   onSubmit: (end: Date) => void;
-  onSeriesCreated: (count: number) => void;
+  onSeriesCreated: (count: number, skipped: SeriesOccurrence[]) => void;
 }) {
   const queryClient = useQueryClient();
   const [end, setEnd] = useState(options[0].getTime());
@@ -221,6 +236,7 @@ function BookingForm({
   const [days, setDays] = useState<DayOfWeek[]>([businessDayOfWeek(start)]);
   const [interval, setInterval] = useState(1);
   const [until, setUntil] = useState('');
+  const [agendaChanged, setAgendaChanged] = useState(false);
   const weekday = businessDayOfWeek(start);
   const preview = useMutation({
     mutationFn: (input: SeriesInput) =>
@@ -230,7 +246,13 @@ function BookingForm({
     mutationFn: (input: SeriesInput) => createReservation(input),
     onSuccess: (series) => {
       queryClient.invalidateQueries({ queryKey: reservationsKey });
-      onSeriesCreated(series.reservations.length);
+      onSeriesCreated(series.reservations.length, series.skipped);
+    },
+    onError: (error, input) => {
+      if (!isConflict(error)) return;
+      // Alguém reservou entre a prévia e o envio: refaz a prévia e espera novo clique.
+      setAgendaChanged(true);
+      preview.mutate(previewInput(input));
     },
   });
 
@@ -248,12 +270,24 @@ function BookingForm({
   };
   const busy = preview.isPending || confirm.isPending;
   const hasConflict = (preview.data?.skipped.length ?? 0) > 0;
+  /** Com conflito, "Reservar só as livres" só existe se sobrar alguma data. */
+  const hasFreeDates = (preview.data?.reservations.length ?? 0) > 0;
 
-  /** Qualquer mudança nos campos descarta a prévia e o erro anterior. */
+  /** Qualquer mudança nos campos descarta a prévia, o erro e o aviso anteriores. */
   function edit(change: () => void) {
     preview.reset();
     confirm.reset();
+    setAgendaChanged(false);
     change();
+  }
+
+  function confirmSeries(skipConflicts: boolean) {
+    confirm.mutate({
+      ...seriesInput,
+      recurrence: skipConflicts
+        ? { ...seriesInput.recurrence, skipConflicts: true }
+        : seriesInput.recurrence,
+    });
   }
 
   function toggleDay(day: DayOfWeek) {
@@ -269,8 +303,12 @@ function BookingForm({
       className={styles.form}
       onSubmit={(event) => {
         event.preventDefault();
-        if (repeat) preview.mutate(seriesInput);
-        else onSubmit(new Date(end));
+        if (repeat) {
+          setAgendaChanged(false);
+          preview.mutate(seriesInput);
+        } else {
+          onSubmit(new Date(end));
+        }
       }}
     >
       <span>
@@ -380,26 +418,42 @@ function BookingForm({
               ))}
           </ul>
           {hasConflict ? (
-            <button type="button" onClick={() => preview.reset()}>
-              Cancelar
-            </button>
+            <div className={styles.actions}>
+              {hasFreeDates && (
+                <button
+                  type="button"
+                  className={styles.primary}
+                  disabled={busy}
+                  onClick={() => confirmSeries(true)}
+                >
+                  Reservar só as livres
+                </button>
+              )}
+              <button type="button" onClick={() => preview.reset()}>
+                Cancelar
+              </button>
+            </div>
           ) : (
             <button
               type="button"
               className={styles.primary}
               disabled={busy}
-              onClick={() => confirm.mutate(seriesInput)}
+              onClick={() => confirmSeries(false)}
             >
               Confirmar série
             </button>
           )}
         </div>
       )}
+      {agendaChanged && (
+        <Message>
+          A agenda mudou desde a prévia. Confira as datas atualizadas e confirme
+          de novo.
+        </Message>
+      )}
       {preview.error && <ErrorMessage error={preview.error} />}
-      {confirm.error && (
-        <ErrorMessage error={confirm.error}>
-          {seriesConflictMessage(confirm.error)}
-        </ErrorMessage>
+      {confirm.error && !isConflict(confirm.error) && (
+        <ErrorMessage error={confirm.error} />
       )}
     </form>
   );
@@ -409,12 +463,10 @@ function occurrenceLabel(occurrence: SeriesOccurrence) {
   return `${formatDate(occurrence.start)} ${formatTime(occurrence.start)}–${formatTime(occurrence.end)}`;
 }
 
-/** 409 de série traz `conflicts`; a reserva avulsa não traz. */
-function seriesConflictMessage(error: Error) {
-  if (!(error instanceof ApiError) || !error.conflicts) return undefined;
-  return `Estas datas já estão reservadas: ${error.conflicts
-    .map(occurrenceLabel)
-    .join(', ')}`;
+/** Prévia com a mesma recorrência, sem `skipConflicts` (o `dryRun` nunca pula). */
+function previewInput(input: SeriesInput): SeriesInput {
+  const { daysOfWeek, interval, until } = input.recurrence;
+  return { ...input, recurrence: { daysOfWeek, interval, until } };
 }
 
 function isConflict(error: Error) {
