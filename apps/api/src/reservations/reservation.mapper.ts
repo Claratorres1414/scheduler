@@ -48,7 +48,10 @@ type SeriesRow = Prisma.ReservationSeriesGetPayload<{
   include: typeof seriesInclude;
 }>;
 
-export function toSeriesResponse(row: SeriesRow): ReservationSeriesDto {
+export function toSeriesResponse(
+  row: SeriesRow,
+  skipped: ReservationSeriesDto['skipped'] = [],
+): ReservationSeriesDto {
   return {
     id: row.id,
     resource: row.resource,
@@ -57,6 +60,6 @@ export function toSeriesResponse(row: SeriesRow): ReservationSeriesDto {
     interval: row.interval,
     until: row.until,
     reservations: row.reservations.map(toReservationResponse),
-    skipped: [],
+    skipped,
   };
 }

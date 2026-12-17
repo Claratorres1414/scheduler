@@ -35,7 +35,7 @@ export class ReservationsController {
   @ApiResponse({
     status: 201,
     description:
-      'Sem `recurrence`: a reserva. Com `recurrence`: a série com suas ocorrências.',
+      'Sem `recurrence`: a reserva. Com `recurrence`: a série com suas ocorrências gravadas e `skipped` com as datas puladas por `skipConflicts`.',
     schema: {
       oneOf: [
         { $ref: getSchemaPath(ReservationDto) },
@@ -47,7 +47,7 @@ export class ReservationsController {
     status: 400,
     type: ErrorDto,
     description:
-      'Invalid body, misaligned, outside business hours or longer than 4h. Série: SERIES_TOO_LONG (mais de 12 semanas ou 50 ocorrências), START_NOT_IN_PATTERN (início fora dos dias escolhidos), INVALID_RANGE (until antes do início) ou skipConflicts true',
+      'Invalid body, misaligned, outside business hours or longer than 4h. Série: SERIES_TOO_LONG (mais de 12 semanas ou 50 ocorrências), START_NOT_IN_PATTERN (início fora dos dias escolhidos) ou INVALID_RANGE (until antes do início)',
   })
   @ApiResponse({
     status: 404,
@@ -58,7 +58,7 @@ export class ReservationsController {
     status: 409,
     type: ErrorDto,
     description:
-      'Overlaps a confirmed reservation. Série: a lista `conflicts` traz todas as ocorrências em conflito e nada é gravado',
+      'Overlaps a confirmed reservation. Série sem `skipConflicts`: a lista `conflicts` traz todas as ocorrências em conflito e nada é gravado. Série com `skipConflicts: true` e todas as ocorrências em conflito: a lista `conflicts` traz todas elas e nenhuma série é criada',
   })
   @ApiResponse({
     status: 422,

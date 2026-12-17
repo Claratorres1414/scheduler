@@ -7,6 +7,7 @@ import {
   DayOfWeek,
   expandOccurrences,
   findConflicts,
+  partitionByConflict,
   SeriesPattern,
 } from './reservation-series';
 
@@ -233,5 +234,48 @@ describe('findConflicts', () => {
     expect(findConflicts([slot], [reservation(14, 15, 'CANCELLED')])).toEqual(
       [],
     );
+  });
+});
+
+describe('partitionByConflict', () => {
+  const occurrence = (startHour: number, endHour: number) => ({
+    start: toBusinessInstant('2027-01-05', `${pad(startHour)}:00`),
+    end: toBusinessInstant('2027-01-05', `${pad(endHour)}:00`),
+  });
+  const reservation = (startHour: number, endHour: number) => ({
+    startAt: toBusinessInstant('2027-01-05', `${pad(startHour)}:00`),
+    endAt: toBusinessInstant('2027-01-05', `${pad(endHour)}:00`),
+    status: 'CONFIRMED' as const,
+  });
+
+  it('separa livres e em conflito, mantendo a ordem de cada lista', () => {
+    const clash = occurrence(10, 11);
+    const free = occurrence(12, 13);
+    const other = occurrence(14, 15);
+
+    const result = partitionByConflict(
+      [clash, free, other],
+      [reservation(10, 11)],
+    );
+
+    expect(result).toEqual({ free: [free, other], conflicts: [clash] });
+  });
+
+  it('sem conflito, todas as ocorrências ficam livres', () => {
+    const slots = [occurrence(10, 11), occurrence(12, 13)];
+
+    expect(partitionByConflict(slots, [])).toEqual({
+      free: slots,
+      conflicts: [],
+    });
+  });
+
+  it('com todas em conflito, nenhuma fica livre', () => {
+    const slots = [occurrence(10, 11)];
+
+    expect(partitionByConflict(slots, [reservation(9, 12)])).toEqual({
+      free: [],
+      conflicts: slots,
+    });
   });
 });
