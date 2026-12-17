@@ -1,7 +1,15 @@
 import { HttpException } from '@nestjs/common';
 import { RuleViolation, VIOLATIONS } from '../reservations/reservation-rules';
 
-export function violationError({ kind }: RuleViolation): HttpException {
+export interface ViolationDetails {
+  conflicts?: { start: Date; end: Date }[];
+}
+
+export function violationError(
+  { kind }: RuleViolation,
+  details?: ViolationDetails,
+): HttpException {
   const { status, message } = VIOLATIONS[kind];
-  return new HttpException(message, status);
+  if (!details?.conflicts) return new HttpException(message, status);
+  return new HttpException({ message, conflicts: details.conflicts }, status);
 }
