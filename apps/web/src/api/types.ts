@@ -30,6 +30,29 @@ export interface Reservation {
   seriesId: string | null;
 }
 
+export type DayOfWeek = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
+
+export interface SeriesOccurrence {
+  start: Date;
+  end: Date;
+}
+
+export interface SkippedOccurrence extends SeriesOccurrence {
+  reason: 'CONFLICT';
+}
+
+/** Série criada ou cancelada: `id` preenchido e ocorrências completas. */
+export interface ReservationSeries {
+  id: string;
+  resource: Reservation['resource'];
+  user: Reservation['user'];
+  daysOfWeek: DayOfWeek[];
+  interval: number;
+  until: string;
+  reservations: Reservation[];
+  skipped: SkippedOccurrence[];
+}
+
 export class ApiError extends Error {
   readonly statusCode: number;
   readonly error: string;

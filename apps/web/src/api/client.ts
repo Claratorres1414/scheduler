@@ -3,6 +3,7 @@ import {
   ApiError,
   type Reservation,
   type ReservationScope,
+  type ReservationSeries,
   type Resource,
   type ResourceType,
   type User,
@@ -60,6 +61,26 @@ function toReservation(json: ReservationJson): Reservation {
     end: new Date(json.end),
     createdAt: new Date(json.createdAt),
     cancelledAt: json.cancelledAt === null ? null : new Date(json.cancelledAt),
+  };
+}
+
+type ReservationSeriesJson = Omit<
+  ReservationSeries,
+  'reservations' | 'skipped'
+> & {
+  reservations: ReservationJson[];
+  skipped: { start: string; end: string; reason: 'CONFLICT' }[];
+};
+
+function toReservationSeries(json: ReservationSeriesJson): ReservationSeries {
+  return {
+    ...json,
+    reservations: json.reservations.map(toReservation),
+    skipped: json.skipped.map((occurrence) => ({
+      ...occurrence,
+      start: new Date(occurrence.start),
+      end: new Date(occurrence.end),
+    })),
   };
 }
 
@@ -129,6 +150,17 @@ export async function cancelReservation(id: string) {
     await request<ReservationJson>(
       'POST',
       `/reservations/${encodeURIComponent(id)}/cancel`,
+    ),
+  );
+}
+
+/** Cancela a série inteira, ou só as ocorrências de `from` (`YYYY-MM-DD`) em diante. */
+export async function cancelSeries(id: string, from?: string) {
+  const query = from ? `?from=${from}` : '';
+  return toReservationSeries(
+    await request<ReservationSeriesJson>(
+      'POST',
+      `/reservations/series/${encodeURIComponent(id)}/cancel${query}`,
     ),
   );
 }
